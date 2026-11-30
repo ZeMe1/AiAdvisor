@@ -7,10 +7,12 @@ import { app } from '../server/index.mjs';
 import { initDb, pool } from '../server/db.mjs';
 import { auditService } from '../server/services/audit.service.mjs';
 import { analyticsRepository } from '../server/repositories/analytics.repository.mjs';
+import { cacheRepository } from '../server/repositories/cache.repository.mjs';
 
 describe('Sprint 7 — US35: Health Monitoring, Data Retention, Release Notes & End-to-End Session Regression', () => {
   const adminUser = 's7qat_ops_admin';
   const studentUser = 's7qat_ops_student';
+  const studentTrackKey = `${studentUser}:1117`;
   const sidAdmin = crypto.randomBytes(24).toString('hex');
   const sidStudent = crypto.randomBytes(24).toString('hex');
 
@@ -19,6 +21,8 @@ describe('Sprint 7 — US35: Health Monitoring, Data Retention, Release Notes & 
 
   const cleanup = async () => {
     await pool.query('DELETE FROM sessions WHERE id = ANY($1::text[])', [[sidAdmin, sidStudent]]);
+    await pool.query('DELETE FROM curriculum_cache WHERE track_id = $1', [studentTrackKey]);
+    await pool.query('DELETE FROM student_data_cache WHERE username = $1', [studentUser]);
     await pool.query('DELETE FROM audit_logs WHERE actor_username = ANY($1::text[])', [
       [adminUser, studentUser],
     ]);
@@ -114,6 +118,39 @@ describe('Sprint 7 — US35: Health Monitoring, Data Retention, Release Notes & 
     expect(overviewRes.body.retentionPolicy.auditLogsDays).toBe(365);
     expect(overviewRes.body.releaseNotes.version).toBe('1.7.0');
 
+    // Seed stale academic caches (10 days & 30 days old) — retention cleanup MUST NEVER delete them!
+    const tenDaysAgo = new Date(Date.now() - 10 * 24 * 60 * 60 * 1000).toISOString();
+    const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+    await cacheRepository.setStudentData(studentUser, {
+      term: '2026 - 2027 Fall',
+      isApproved: true,
+      track: { id: '1117', gpa: 3.45 },
+      progTrack: 'IS',
+      approved: [],
+      schedule: [],
+    });
+    await pool.query('UPDATE student_data_cache SET cached_at = $2 WHERE username = $1', [
+      studentUser,
+      tenDaysAgo,
+    ]);
+    await cacheRepository.setCurriculum(
+      studentTrackKey,
+      {
+        program: { title: 'Information Systems', year: 2024 },
+        semesters: [
+          {
+            no: 1,
+            courses: [{ code: 'CSS 105', name: 'Programming 1', ects: '5', grade: 'A', status: 'passed' }],
+          },
+        ],
+      },
+      null
+    );
+    await pool.query('UPDATE curriculum_cache SET cached_at = $2 WHERE track_id = $1', [
+      studentTrackKey,
+      thirtyDaysAgo,
+    ]);
+
     // Run retention cleanup
     const cleanupRes = await request(app)
       .post('/api/admin/system/retention-cleanup')
@@ -122,6 +159,15 @@ describe('Sprint 7 — US35: Health Monitoring, Data Retention, Release Notes & 
     expect(cleanupRes.body.success).toBe(true);
     expect(cleanupRes.body.purged.auditLogs).toBeGreaterThanOrEqual(1);
     expect(cleanupRes.body.purged.analyticsEvents).toBeGreaterThanOrEqual(1);
+
+    // Regression Guarantee: Stale student_data_cache & curriculum_cache remain intact after cleanup!
+    const preservedStuCache = await cacheRepository.getStudentData(studentUser, Infinity);
+    expect(preservedStuCache).not.toBeNull();
+    expect(preservedStuCache.track.id).toBe('1117');
+
+    const preservedCurrCache = await cacheRepository.getCurriculum(studentTrackKey, Infinity);
+    expect(preservedCurrCache).not.toBeNull();
+    expect(preservedCurrCache.curriculum.semesters[0].courses[0].code).toBe('CSS 105');
 
     // Verify expired audit entry was purged while fresh audit entry remains
     const afterLogs = await request(app)

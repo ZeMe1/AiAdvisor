@@ -21,6 +21,7 @@ describe('Sprint 7 — US32 & US33: Group Progress Reports (CSV/PDF) & Administr
   const allUsers = [adminUser, advisorUser, targetRoleUser, ...students];
   const groupName = 'S7QAT-REP-CS-23-1';
   const trackKey = `${students[0]}:TRK_S7QAT_REP`;
+  const fallbackTrackKey = `${students[1]}:1117`;
 
   const sidAdmin = crypto.randomBytes(24).toString('hex');
   const sidStudent = crypto.randomBytes(24).toString('hex');
@@ -38,7 +39,9 @@ describe('Sprint 7 — US32 & US33: Group Progress Reports (CSV/PDF) & Administr
       [adminUser, students[0]],
     ]);
     await pool.query('DELETE FROM student_semester_plans WHERE username = ANY($1::text[])', [allUsers]);
-    await pool.query('DELETE FROM curriculum_cache WHERE track_id = $1', [trackKey]);
+    await pool.query('DELETE FROM curriculum_cache WHERE track_id = ANY($1::text[])', [
+      [trackKey, fallbackTrackKey],
+    ]);
     await pool.query('DELETE FROM student_data_cache WHERE username = ANY($1::text[])', [allUsers]);
     await pool.query(
       'DELETE FROM advisor_messages WHERE student_username = ANY($1::text[]) OR advisor_username = ANY($1::text[])',
@@ -272,5 +275,38 @@ describe('Sprint 7 — US32 & US33: Group Progress Reports (CSV/PDF) & Administr
       content: 'private message',
     });
     expect(sanitized).toEqual({ groupName });
+  });
+
+  it('Regression: Computes GPA, Completed ECTS (including 0-ECTS P courses), and in-progress semester load via curriculum_cache prefix lookup when student_data_cache is absent', async () => {
+    // Seed ONLY curriculum_cache for students[1] (NO student_data_cache row and NO student_semester_plans row)
+    await cacheRepository.setCurriculum(
+      fallbackTrackKey,
+      {
+        program: { title: 'Information Systems', name: 'Information Systems', year: 2024 },
+        semesters: [
+          {
+            no: 1,
+            courses: [
+              { code: 'CSS 105', name: 'Programming 1', ects: '5', grade: 'A', status: 'passed' },
+              { code: 'MAT 137', name: 'Mathematics 1', ects: '5', grade: 'B', status: 'passed' },
+              { code: 'MDE 160', name: 'Educational Practice', ects: '0', grade: 'P', status: 'passed' },
+              { code: 'INF 312', name: 'Software Engineering', ects: '5', grade: null, status: 'taken' },
+            ],
+          },
+        ],
+      },
+      null
+    );
+
+    const previewRes = await request(app)
+      .get(`/api/admin/reports/groups/${grp.id}/preview`)
+      .set('Cookie', adminCookie);
+    expect(previewRes.status).toBe(200);
+
+    const stuRow = previewRes.body.students.find((s) => s.username === students[1]);
+    expect(stuRow).toBeDefined();
+    expect(stuRow.gpaFormatted).toBe('3.50');
+    expect(stuRow.completedEcts).toBe(10); // MDE 160 ("0" ECTS) must add 0, not 5
+    expect(stuRow.semesterLoadEcts).toBe(5); // INF 312 (status: 'taken') fallback load
   });
 });

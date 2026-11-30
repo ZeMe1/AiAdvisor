@@ -222,16 +222,32 @@ export class MessagesRepository {
       }
     }
 
-    // Load cached curriculums where available for GPA calculation
+    // Load cached curriculums where available for GPA calculation (with prefix fallback if student_data_cache is absent)
     const curriculumByUser = new Map();
     await Promise.all(
       cleanUsers.map(async (u) => {
-        const sCache = studentCacheByUser.get(u.toLowerCase());
+        const uLower = u.toLowerCase();
+        const sCache = studentCacheByUser.get(uLower);
         const trackId = sCache?.track?.id;
-        if (!trackId) return;
-        const curr = await cacheRepository.getCurriculum(`${u}:${trackId}`, Infinity).catch(() => null);
-        if (curr?.curriculum) {
-          curriculumByUser.set(u.toLowerCase(), curr.curriculum);
+        if (trackId) {
+          const curr = await cacheRepository.getCurriculum(`${u}:${trackId}`, Infinity).catch(() => null);
+          if (curr?.curriculum) {
+            curriculumByUser.set(uLower, curr.curriculum);
+            return;
+          }
+        }
+        const { rows } = await pool
+          .query(
+            `SELECT track_id, curriculum, cached_at
+             FROM curriculum_cache
+             WHERE LOWER(track_id) LIKE $1
+             ORDER BY cached_at DESC
+             LIMIT 1`,
+            [`${uLower}:%`]
+          )
+          .catch(() => ({ rows: [] }));
+        if (rows?.[0]?.curriculum) {
+          curriculumByUser.set(uLower, rows[0].curriculum);
         }
       })
     );

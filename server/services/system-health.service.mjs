@@ -1,5 +1,4 @@
 import { pool } from '../db.mjs';
-import { cacheRepository } from '../repositories/cache.repository.mjs';
 import { assistantLogsService, LOG_RETENTION_DAYS } from './assistant-logs.service.mjs';
 import { auditService, AUDIT_ACTIONS, AUDIT_RETENTION_DAYS } from './audit.service.mjs';
 import { analyticsService, ANALYTICS_RETENTION_DAYS } from './analytics.service.mjs';
@@ -96,8 +95,13 @@ export class SystemHealthService {
   }
 
   async runRetentionCleanup(actorContext = {}) {
+    // IMPORTANT: Never delete `student_data_cache` or `curriculum_cache` rows here!
+    // Those tables serve as the persistent Stale-While-Revalidate academic transcript store
+    // for offline resilience, Advisor Inbox snapshots (US27), and Deanery Progress Reports (US32).
     const [, assistantRes, auditRes, analyticsRes] = await Promise.all([
-      cacheRepository.cleanupExpiredCache().catch(() => null),
+      pool
+        .query("DELETE FROM course_sections_cache WHERE cached_at < NOW() - INTERVAL '7 days'")
+        .catch(() => null),
       assistantLogsService.purgeExpiredLogs(LOG_RETENTION_DAYS).catch(() => ({ deletedCount: 0 })),
       auditService.purgeExpiredLogs(AUDIT_RETENTION_DAYS).catch(() => ({ deletedCount: 0 })),
       analyticsService

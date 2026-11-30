@@ -121,24 +121,49 @@ export class MessagesService {
       let qualityPoints = 0;
       let gpaEcts = 0;
       let passedEcts = 0;
+      let takenCurriculumEcts = 0;
+      let takenCurriculumCount = 0;
 
       for (const c of dedupByCode.values()) {
-        const ects = Number(c.ects) || 5;
+        const rawEcts = c.ects;
+        const parsedEcts =
+          rawEcts === null || rawEcts === undefined || String(rawEcts).trim() === ''
+            ? 5
+            : Number.isFinite(Number(rawEcts)) && Number(rawEcts) >= 0
+            ? Number(rawEcts)
+            : 5;
         const grade = c.grade ? String(c.grade).toUpperCase().trim() : null;
-        const isPassed = c.status === 'passed' || (grade && !['F', 'FX', 'I', 'NA', 'IP'].includes(grade));
+        const isTakenNow = c.status === 'taken' || grade === 'IP';
+        const isPassed =
+          !isTakenNow &&
+          (c.status === 'passed' || (grade && !['F', 'FX', 'I', 'NA', 'IP'].includes(grade)));
 
-        if (isPassed) {
-          passedEcts += ects;
+        if (isTakenNow) {
+          takenCurriculumEcts += parsedEcts;
+          takenCurriculumCount += 1;
+        } else if (isPassed) {
+          passedEcts += parsedEcts;
         }
-        if (grade && GRADE_POINTS[grade] !== undefined && !['I', 'NA'].includes(grade)) {
-          qualityPoints += GRADE_POINTS[grade] * ects;
-          gpaEcts += ects;
+        if (!isTakenNow && grade && GRADE_POINTS[grade] !== undefined && !['I', 'NA'].includes(grade)) {
+          qualityPoints += GRADE_POINTS[grade] * parsedEcts;
+          gpaEcts += parsedEcts;
         }
       }
 
       completedEcts = passedEcts;
       if (gpaEcts > 0) {
         gpa = Number((qualityPoints / gpaEcts).toFixed(2));
+      }
+      if (
+        (!plan || plan.total_ects == null) &&
+        (!Array.isArray(sCache?.approved_courses) || sCache.approved_courses.length === 0) &&
+        takenCurriculumEcts > 0
+      ) {
+        rawAcademicData.__takenFallback = rawAcademicData.__takenFallback || new Map();
+        rawAcademicData.__takenFallback.set(key, {
+          ects: takenCurriculumEcts,
+          count: takenCurriculumCount,
+        });
       }
     }
 
@@ -152,11 +177,17 @@ export class MessagesService {
       semesterLoadEcts = Number(plan.total_ects) || 0;
       plannedCoursesCount = Array.isArray(plan.courses) ? plan.courses.length : 0;
     } else if (Array.isArray(sCache?.approved_courses) && sCache.approved_courses.length > 0) {
-      semesterLoadEcts = sCache.approved_courses.reduce(
-        (sum, c) => sum + (Number(c?.ects ?? c?.credits) || 5),
-        0
-      );
+      semesterLoadEcts = sCache.approved_courses.reduce((sum, c) => {
+        const raw = c?.ects ?? c?.credits;
+        if (raw === null || raw === undefined || String(raw).trim() === '') return sum + 5;
+        const n = Number(raw);
+        return sum + (Number.isFinite(n) && n >= 0 ? n : 5);
+      }, 0);
       plannedCoursesCount = sCache.approved_courses.length;
+    } else if (rawAcademicData?.__takenFallback?.get(key)?.ects > 0) {
+      const fb = rawAcademicData.__takenFallback.get(key);
+      semesterLoadEcts = fb.ects;
+      plannedCoursesCount = fb.count;
     }
 
     const candidates = [plan?.updated_at, lastFeedbackAt]

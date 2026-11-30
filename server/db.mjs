@@ -312,14 +312,40 @@ function handleMemQuery(sql, params = []) {
     return { rows: [item], rowCount: 1 };
   }
 
+  if (upper.startsWith('UPDATE STUDENT_DATA_CACHE SET CACHED_AT = $2 WHERE USERNAME = $1')) {
+    const existing = memTables.student_data_cache.get(String(params[0]).toLowerCase());
+    if (existing) existing.cached_at = new Date(params[1]);
+    return { rows: existing ? [existing] : [], rowCount: existing ? 1 : 0 };
+  }
+
   if (upper.startsWith('DELETE FROM STUDENT_DATA_CACHE WHERE USERNAME = $1')) {
     memTables.student_data_cache.delete(String(params[0]).toLowerCase());
+    return { rows: [], rowCount: 1 };
+  }
+
+  if (upper.startsWith('DELETE FROM STUDENT_DATA_CACHE WHERE USERNAME = ANY')) {
+    for (const u of Array.isArray(params[0]) ? params[0] : []) {
+      memTables.student_data_cache.delete(String(u).toLowerCase());
+    }
     return { rows: [], rowCount: 1 };
   }
 
   if (upper.startsWith('SELECT CURRICULUM, SECTIONS_DEFAULTS, CACHED_AT FROM CURRICULUM_CACHE')) {
     const item = memTables.curriculum_cache.get(String(params[0]));
     return { rows: item ? [item] : [], rowCount: item ? 1 : 0 };
+  }
+
+  if (upper.startsWith('SELECT TRACK_ID, CURRICULUM, CACHED_AT FROM CURRICULUM_CACHE WHERE LOWER(TRACK_ID) LIKE $1')) {
+    const prefix = String(params[0] || '').toLowerCase().replace(/%$/, '');
+    const matches = [];
+    for (const [k, v] of memTables.curriculum_cache.entries()) {
+      if (String(k).toLowerCase().startsWith(prefix)) {
+        matches.push(v);
+      }
+    }
+    matches.sort((a, b) => new Date(b.cached_at).getTime() - new Date(a.cached_at).getTime());
+    const top = matches.slice(0, 1);
+    return { rows: top, rowCount: top.length };
   }
 
   if (upper.startsWith('INSERT INTO CURRICULUM_CACHE')) {
@@ -329,6 +355,24 @@ function handleMemQuery(sql, params = []) {
     const item = { track_id: key, curriculum: curr, sections_defaults: def, cached_at: new Date() };
     memTables.curriculum_cache.set(key, item);
     return { rows: [item], rowCount: 1 };
+  }
+
+  if (upper.startsWith('UPDATE CURRICULUM_CACHE SET CACHED_AT = $2 WHERE TRACK_ID = $1')) {
+    const existing = memTables.curriculum_cache.get(String(params[0]));
+    if (existing) existing.cached_at = new Date(params[1]);
+    return { rows: existing ? [existing] : [], rowCount: existing ? 1 : 0 };
+  }
+
+  if (upper.startsWith('DELETE FROM CURRICULUM_CACHE WHERE TRACK_ID = $1')) {
+    memTables.curriculum_cache.delete(String(params[0]));
+    return { rows: [], rowCount: 1 };
+  }
+
+  if (upper.startsWith('DELETE FROM CURRICULUM_CACHE WHERE TRACK_ID = ANY')) {
+    for (const k of Array.isArray(params[0]) ? params[0] : []) {
+      memTables.curriculum_cache.delete(String(k));
+    }
+    return { rows: [], rowCount: 1 };
   }
 
   if (upper.startsWith('SELECT DATA, CACHED_AT FROM COURSE_SECTIONS_CACHE')) {

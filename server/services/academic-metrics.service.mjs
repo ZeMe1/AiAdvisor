@@ -5,7 +5,47 @@ import { GRADE_POINTS } from './prerequisite.service.mjs';
 import { normalizeCourseCode } from './rag.service.mjs';
 import { HttpError } from '../errors/http-error.mjs';
 
+function parseCourseEcts(rawEcts, defaultEcts = 5) {
+  if (rawEcts === null || rawEcts === undefined || String(rawEcts).trim() === '') {
+    return defaultEcts;
+  }
+  const num = Number(rawEcts);
+  return Number.isFinite(num) && num >= 0 ? num : defaultEcts;
+}
+
 export class AcademicMetricsService {
+  /**
+   * Resolves a student's cached SDU curriculum even if their `student_data_cache` entry is absent,
+   * by falling back to a prefix lookup (`<username>:%`) in `curriculum_cache`.
+   */
+  async resolveStudentCurriculum(username, sCache = null) {
+    const clean = String(username || '').trim();
+    if (!clean) return null;
+
+    const trackId = sCache?.track?.id;
+    if (trackId) {
+      const direct = await cacheRepository
+        .getCurriculum(`${clean}:${trackId}`, Infinity)
+        .catch(() => null);
+      if (direct?.curriculum) {
+        return direct.curriculum;
+      }
+    }
+
+    const { rows } = await pool
+      .query(
+        `SELECT track_id, curriculum, cached_at
+         FROM curriculum_cache
+         WHERE LOWER(track_id) LIKE $1
+         ORDER BY cached_at DESC
+         LIMIT 1`,
+        [`${clean.toLowerCase()}:%`]
+      )
+      .catch(() => ({ rows: [] }));
+
+    return rows?.[0]?.curriculum || null;
+  }
+
   /**
    * Batch-loads read-only academic progress inputs for a list of students without N+1 SQL queries.
    */
@@ -59,14 +99,10 @@ export class AcademicMetricsService {
     await Promise.all(
       cleanUsers.map(async (u) => {
         const uLower = u.toLowerCase();
-        const sCache = studentCacheByUser.get(uLower);
-        const trackId = sCache?.track?.id;
-        if (!trackId) return;
-        const curr = await cacheRepository
-          .getCurriculum(`${u}:${trackId}`, Infinity)
-          .catch(() => null);
-        if (curr?.curriculum) {
-          curriculumByUser.set(uLower, curr.curriculum);
+        const sCache = studentCacheByUser.get(uLower) || null;
+        const curr = await this.resolveStudentCurriculum(u, sCache);
+        if (curr) {
+          curriculumByUser.set(uLower, curr);
         }
       })
     );
@@ -107,6 +143,8 @@ export class AcademicMetricsService {
 
     let gpa = null;
     let completedEcts = 0;
+    let inProgressCurriculumEcts = 0;
+    const plannedCodesSet = new Set();
 
     if (curriculum && Array.isArray(curriculum.semesters)) {
       const allCourses = curriculum.semesters.flatMap((s) => s.courses || []);
@@ -117,9 +155,11 @@ export class AcademicMetricsService {
         if (!code) continue;
         const prev = dedupByCode.get(code);
         const grade = c.grade ? String(c.grade).toUpperCase().trim() : null;
+        const isTakenNow = c.status === 'taken' || grade === 'IP';
         const isPassed =
-          c.status === 'passed' ||
-          (grade && !['F', 'FX', 'I', 'NA', 'IP'].includes(grade));
+          !isTakenNow &&
+          (c.status === 'passed' ||
+            (grade && !['F', 'FX', 'I', 'NA', 'IP'].includes(grade)));
         if (!prev || isPassed) {
           dedupByCode.set(code, c);
         }
@@ -130,16 +170,28 @@ export class AcademicMetricsService {
       let passedEcts = 0;
 
       for (const c of dedupByCode.values()) {
-        const ects = Number(c.ects) || 5;
+        const ects = parseCourseEcts(c.ects, 5);
         const grade = c.grade ? String(c.grade).toUpperCase().trim() : null;
+        const isTakenNow = c.status === 'taken' || grade === 'IP';
         const isPassed =
-          c.status === 'passed' ||
-          (grade && !['F', 'FX', 'I', 'NA', 'IP'].includes(grade));
+          !isTakenNow &&
+          (c.status === 'passed' ||
+            (grade && !['F', 'FX', 'I', 'NA', 'IP'].includes(grade)));
 
-        if (isPassed) {
+        if (isTakenNow) {
+          inProgressCurriculumEcts += ects;
+          const norm = normalizeCourseCode(c.code);
+          if (norm && !/^XXX/i.test(norm)) plannedCodesSet.add(norm);
+        } else if (isPassed) {
           passedEcts += ects;
         }
-        if (grade && GRADE_POINTS[grade] !== undefined && !['I', 'NA'].includes(grade)) {
+
+        if (
+          !isTakenNow &&
+          grade &&
+          GRADE_POINTS[grade] !== undefined &&
+          !['I', 'NA'].includes(grade)
+        ) {
           qualityPoints += GRADE_POINTS[grade] * ects;
           gpaEcts += ects;
         }
@@ -156,7 +208,6 @@ export class AcademicMetricsService {
     }
 
     let semesterLoadEcts = 0;
-    const plannedCodesSet = new Set();
 
     if (selectedPlan && selectedPlan.total_ects != null) {
       semesterLoadEcts = Number(selectedPlan.total_ects) || 0;
@@ -166,9 +217,11 @@ export class AcademicMetricsService {
       }
     } else if (Array.isArray(sCache?.approved_courses) && sCache.approved_courses.length > 0) {
       semesterLoadEcts = sCache.approved_courses.reduce(
-        (sum, c) => sum + (Number(c?.ects ?? c?.credits) || 5),
+        (sum, c) => sum + parseCourseEcts(c?.ects ?? c?.credits, 5),
         0
       );
+    } else if (inProgressCurriculumEcts > 0) {
+      semesterLoadEcts = inProgressCurriculumEcts;
     }
 
     if (Array.isArray(sCache?.approved_courses)) {
