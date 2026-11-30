@@ -30,7 +30,12 @@ describe('US25: Review Assistant Conversation Logs', () => {
     await pool.query(
       `INSERT INTO sessions (id, user_id, username, role, status, expires_at)
        VALUES ($1, $2, $3, $4, $5, NOW() + INTERVAL '1 day')
-       ON CONFLICT (id) DO NOTHING`,
+       ON CONFLICT (id) DO UPDATE SET
+         user_id = EXCLUDED.user_id,
+         username = EXCLUDED.username,
+         role = EXCLUDED.role,
+         status = EXCLUDED.status,
+         expires_at = EXCLUDED.expires_at`,
       [adminSession, adminRows[0]?.id || 981, adminUser, 'Administrator', 'authed']
     );
     adminCookie = `zeme_session=${adminSession}`;
@@ -46,7 +51,12 @@ describe('US25: Review Assistant Conversation Logs', () => {
     await pool.query(
       `INSERT INTO sessions (id, user_id, username, role, status, expires_at)
        VALUES ($1, $2, $3, $4, $5, NOW() + INTERVAL '1 day')
-       ON CONFLICT (id) DO NOTHING`,
+       ON CONFLICT (id) DO UPDATE SET
+         user_id = EXCLUDED.user_id,
+         username = EXCLUDED.username,
+         role = EXCLUDED.role,
+         status = EXCLUDED.status,
+         expires_at = EXCLUDED.expires_at`,
       [studentSession, csRows[0]?.id || 982, studentCS, 'Student', 'authed']
     );
     studentCookie = `zeme_session=${studentSession}`;

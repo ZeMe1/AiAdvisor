@@ -107,6 +107,8 @@ const memTables = {
   advisor_messages: [],
   group_announcements: [],
   group_announcement_reads: [],
+  audit_logs: [],
+  analytics_events: [],
 };
 
 let nextUserId = memTables.users.length + 1;
@@ -119,6 +121,8 @@ let nextPlanId = 1;
 let nextFeedbackId = 1;
 let nextAdvisorMsgId = 1;
 let nextAnnouncementId = 1;
+let nextAuditLogId = 1;
+let nextAnalyticsEventId = 1;
 
 function handleMemQuery(sql, params = []) {
   const norm = sql.trim().replace(/\s+/g, ' ');
@@ -1136,6 +1140,161 @@ function handleMemQuery(sql, params = []) {
     return { rows, rowCount: rows.length };
   }
 
+  // --- SPRINT 7: HEALTH PING, AUDIT LOGS & ANALYTICS (US31-US35) ---
+  if (upper === 'SELECT 1 AS OK' || upper === 'SELECT 1') {
+    return { rows: [{ ok: 1 }], rowCount: 1 };
+  }
+
+  if (upper.startsWith('INSERT INTO AUDIT_LOGS')) {
+    const [
+      actor_username,
+      actor_role,
+      action,
+      target_type,
+      target_id,
+      status,
+      ip_address,
+      detailsRaw,
+      createdAtRaw,
+    ] = params;
+    let details = {};
+    if (typeof detailsRaw === 'string') {
+      try { details = JSON.parse(detailsRaw); } catch { details = {}; }
+    } else if (detailsRaw && typeof detailsRaw === 'object') {
+      details = detailsRaw;
+    }
+    const row = {
+      id: nextAuditLogId++,
+      actor_username: String(actor_username || 'System'),
+      actor_role: String(actor_role || 'System'),
+      action: String(action || ''),
+      target_type: String(target_type || ''),
+      target_id: String(target_id ?? ''),
+      status: String(status || 'SUCCESS'),
+      ip_address: String(ip_address ?? ''),
+      details,
+      created_at: createdAtRaw ? new Date(createdAtRaw).toISOString() : new Date().toISOString(),
+    };
+    memTables.audit_logs.push(row);
+    return { rows: [row], rowCount: 1 };
+  }
+
+  if (upper.startsWith('SELECT') && upper.includes('FROM AUDIT_LOGS')) {
+    const limit = params[0] !== undefined ? Number(params[0]) || 300 : 300;
+    const rows = [...memTables.audit_logs]
+      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime() || b.id - a.id)
+      .slice(0, limit);
+    return { rows, rowCount: rows.length };
+  }
+
+  if (upper.startsWith('DELETE FROM AUDIT_LOGS')) {
+    if (upper.includes('CREATED_AT < $1')) {
+      const cutoffMs = new Date(params[0]).getTime();
+      const removed = memTables.audit_logs.filter((r) => new Date(r.created_at).getTime() < cutoffMs);
+      memTables.audit_logs = memTables.audit_logs.filter((r) => new Date(r.created_at).getTime() >= cutoffMs);
+      return { rows: removed.map((r) => ({ id: r.id })), rowCount: removed.length };
+    }
+    if (upper.includes('ACTOR_USERNAME = ANY')) {
+      const set = new Set((Array.isArray(params[0]) ? params[0] : []).map((u) => String(u).toLowerCase()));
+      const before = memTables.audit_logs.length;
+      memTables.audit_logs = memTables.audit_logs.filter((r) => !set.has(String(r.actor_username || '').toLowerCase()));
+      return { rows: [], rowCount: before - memTables.audit_logs.length };
+    }
+    if (upper.includes('TARGET_ID = ANY')) {
+      const set = new Set((Array.isArray(params[0]) ? params[0] : []).map((t) => String(t).toLowerCase()));
+      const before = memTables.audit_logs.length;
+      memTables.audit_logs = memTables.audit_logs.filter((r) => !set.has(String(r.target_id || '').toLowerCase()));
+      return { rows: [], rowCount: before - memTables.audit_logs.length };
+    }
+    return { rows: [], rowCount: 0 };
+  }
+
+  if (upper.startsWith('INSERT INTO ANALYTICS_EVENTS')) {
+    const [username, event_type, course_code, metaRaw, createdAtRaw] = params;
+    let metadata = {};
+    if (typeof metaRaw === 'string') {
+      try { metadata = JSON.parse(metaRaw); } catch { metadata = {}; }
+    } else if (metaRaw && typeof metaRaw === 'object') {
+      metadata = metaRaw;
+    }
+    const row = {
+      id: nextAnalyticsEventId++,
+      username: String(username || ''),
+      event_type: String(event_type || ''),
+      course_code: course_code ? String(course_code).toUpperCase().trim() : null,
+      metadata,
+      created_at: createdAtRaw ? new Date(createdAtRaw).toISOString() : new Date().toISOString(),
+    };
+    memTables.analytics_events.push(row);
+    return { rows: [row], rowCount: 1 };
+  }
+
+  if (upper.startsWith('SELECT') && upper.includes('FROM ANALYTICS_EVENTS')) {
+    let rows = [...memTables.analytics_events];
+    if (upper.includes('CREATED_AT >= $1') && params[0]) {
+      const sinceMs = new Date(params[0]).getTime();
+      rows = rows.filter((e) => new Date(e.created_at).getTime() >= sinceMs);
+    }
+    rows.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime() || b.id - a.id);
+    return { rows, rowCount: rows.length };
+  }
+
+  if (upper.startsWith('DELETE FROM ANALYTICS_EVENTS')) {
+    if (upper.includes('CREATED_AT < $1')) {
+      const cutoffMs = new Date(params[0]).getTime();
+      const removed = memTables.analytics_events.filter((e) => new Date(e.created_at).getTime() < cutoffMs);
+      memTables.analytics_events = memTables.analytics_events.filter((e) => new Date(e.created_at).getTime() >= cutoffMs);
+      return { rows: removed.map((e) => ({ id: e.id })), rowCount: removed.length };
+    }
+    if (upper.includes('USERNAME = ANY')) {
+      const set = new Set((Array.isArray(params[0]) ? params[0] : []).map((u) => String(u).toLowerCase()));
+      const before = memTables.analytics_events.length;
+      memTables.analytics_events = memTables.analytics_events.filter((e) => !set.has(String(e.username || '').toLowerCase()));
+      return { rows: [], rowCount: before - memTables.analytics_events.length };
+    }
+    return { rows: [], rowCount: 0 };
+  }
+
+  // Read-only table-wide helpers for Sprint 7 Analytics aggregation
+  if (upper.startsWith('SELECT') && upper.includes('FROM GROUP_MEMBERS') && !upper.includes('WHERE')) {
+    return { rows: [...memTables.group_members], rowCount: memTables.group_members.length };
+  }
+
+  if (upper.startsWith('SELECT USERNAME, CREATED_AT, UPDATED_AT FROM SESSIONS')) {
+    const rows = memTables.sessions.map((s) => ({
+      username: s.username,
+      created_at: s.created_at,
+      updated_at: s.updated_at,
+    }));
+    return { rows, rowCount: rows.length };
+  }
+
+  if (upper.startsWith('SELECT') && upper.includes('FROM USER_PRESENCE') && !upper.includes('WHERE')) {
+    const rows = Array.from(memTables.user_presence.values());
+    return { rows, rowCount: rows.length };
+  }
+
+  if (upper.startsWith('SELECT') && upper.includes('FROM STUDENT_SEMESTER_PLANS') && !upper.includes('WHERE')) {
+    return { rows: [...memTables.student_semester_plans], rowCount: memTables.student_semester_plans.length };
+  }
+
+  if (upper.startsWith('SELECT') && upper.includes('FROM RECOMMENDATION_FEEDBACK') && !upper.includes('WHERE')) {
+    return { rows: [...memTables.recommendation_feedback], rowCount: memTables.recommendation_feedback.length };
+  }
+
+  if (upper.startsWith('SELECT') && upper.includes('FROM STUDENT_DATA_CACHE') && !upper.includes('WHERE')) {
+    const rows = Array.from(memTables.student_data_cache.values());
+    return { rows, rowCount: rows.length };
+  }
+
+  if (upper.startsWith('SELECT') && upper.includes('FROM ADVISOR_MESSAGES') && !upper.includes('WHERE')) {
+    return { rows: [...memTables.advisor_messages], rowCount: memTables.advisor_messages.length };
+  }
+
+  if (upper.startsWith('SELECT') && upper.includes('FROM GROUP_ANNOUNCEMENTS') && !upper.includes('WHERE')) {
+    return { rows: [...memTables.group_announcements], rowCount: memTables.group_announcements.length };
+  }
+
   // --- GENERAL DELETE ---
   if (upper.includes('DELETE FROM STUDENT_GROUPS WHERE NAME LIKE')) {
     memTables.student_groups = memTables.student_groups.filter((g) => !g.name.toUpperCase().startsWith('TEST-'));
@@ -1456,6 +1615,34 @@ export async function initDb() {
           read_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
           PRIMARY KEY (announcement_id, student_username)
         );
+
+        CREATE TABLE IF NOT EXISTS audit_logs (
+          id SERIAL PRIMARY KEY,
+          actor_username VARCHAR(255) NOT NULL,
+          actor_role VARCHAR(50) DEFAULT 'System',
+          action VARCHAR(100) NOT NULL,
+          target_type VARCHAR(100) NOT NULL,
+          target_id VARCHAR(255) DEFAULT '',
+          status VARCHAR(30) NOT NULL DEFAULT 'SUCCESS',
+          ip_address VARCHAR(100) DEFAULT '',
+          details JSONB NOT NULL DEFAULT '{}'::jsonb,
+          created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+        );
+        CREATE INDEX IF NOT EXISTS idx_audit_logs_created ON audit_logs(created_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_audit_logs_action ON audit_logs(action, created_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_audit_logs_actor ON audit_logs(actor_username, created_at DESC);
+
+        CREATE TABLE IF NOT EXISTS analytics_events (
+          id SERIAL PRIMARY KEY,
+          username VARCHAR(255) NOT NULL,
+          event_type VARCHAR(64) NOT NULL,
+          course_code VARCHAR(50),
+          metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+          created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+        );
+        CREATE INDEX IF NOT EXISTS idx_analytics_events_created ON analytics_events(created_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_analytics_events_user_day ON analytics_events(username, created_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_analytics_events_course ON analytics_events(course_code) WHERE course_code IS NOT NULL;
 
         INSERT INTO recommendation_configs (version, min_ects, max_ects, gpa_weight, retake_weight, interest_weight, disabled_programs, created_by, is_active)
         SELECT 1, 20, 21, 1.0, 2.0, 1.5, '[]'::jsonb, 'System', true

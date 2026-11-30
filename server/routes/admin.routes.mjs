@@ -1,12 +1,19 @@
 import { Router } from 'express';
 import { adminController } from '../controllers/admin.controller.mjs';
 import { requireAdmin } from '../middlewares/auth.middleware.mjs';
-import { validateBody } from '../middlewares/validate.mjs';
+import { validateBody, validateQuery, validateParams } from '../middlewares/validate.mjs';
 import { updateRoleSchema, blockUserSchema } from '../schemas/user.schema.mjs';
 import { createGroupSchema, assignAdvisorSchema, enrollStudentSchema } from '../schemas/group.schema.mjs';
 import { recommendationConfigSchema } from '../schemas/recommendation-config.schema.mjs';
 import { guardrailConfigSchema } from '../schemas/guardrail-config.schema.mjs';
 import { flagAssistantLogSchema } from '../schemas/assistant-logs.schema.mjs';
+import {
+  analyticsQuerySchema,
+  previewReportQuerySchema,
+  exportReportQuerySchema,
+  groupIdParamSchema,
+  auditLogsQuerySchema,
+} from '../schemas/sprint7.schema.mjs';
 import { asyncHandler } from '../middlewares/error.middleware.mjs';
 
 const router = Router();
@@ -55,5 +62,37 @@ router.get('/assistant-logs', asyncHandler((req, res) => adminController.getAssi
 router.post('/assistant-logs/:messageId/flag', validateBody(flagAssistantLogSchema), asyncHandler((req, res) => adminController.flagAssistantLog(req, res)));
 router.delete('/assistant-logs/:messageId/flag', asyncHandler((req, res) => adminController.removeAssistantLogFlag(req, res)));
 router.post('/assistant-logs/purge', asyncHandler((req, res) => adminController.purgeAssistantLogs(req, res)));
+
+// Platform Analytics, Group Progress Reports, Audit Trail & System Health (US31-US35)
+router.get(
+  '/analytics',
+  validateQuery(analyticsQuerySchema),
+  asyncHandler((req, res) => adminController.getAnalytics(req, res))
+);
+router.get(
+  '/reports/groups/:id/preview',
+  validateParams(groupIdParamSchema),
+  validateQuery(previewReportQuerySchema),
+  asyncHandler((req, res) => adminController.previewGroupReport(req, res))
+);
+router.get(
+  '/reports/groups/:id/export',
+  validateParams(groupIdParamSchema),
+  validateQuery(exportReportQuerySchema),
+  asyncHandler((req, res) => adminController.exportGroupReport(req, res))
+);
+router.get(
+  '/audit-logs',
+  validateQuery(auditLogsQuerySchema),
+  asyncHandler((req, res) => adminController.getAuditLogs(req, res))
+);
+router.get(
+  '/system/overview',
+  asyncHandler((req, res) => adminController.getSystemOverview(req, res))
+);
+router.post(
+  '/system/retention-cleanup',
+  asyncHandler((req, res) => adminController.runRetentionCleanup(req, res))
+);
 
 export default router;

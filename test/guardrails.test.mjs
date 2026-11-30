@@ -29,7 +29,12 @@ describe('US24: Guardrails of the AI Assistant', () => {
     await pool.query(
       `INSERT INTO sessions (id, user_id, username, role, status, expires_at)
        VALUES ($1, $2, $3, $4, $5, NOW() + INTERVAL '1 day')
-       ON CONFLICT (id) DO NOTHING`,
+       ON CONFLICT (id) DO UPDATE SET
+         user_id = EXCLUDED.user_id,
+         username = EXCLUDED.username,
+         role = EXCLUDED.role,
+         status = EXCLUDED.status,
+         expires_at = EXCLUDED.expires_at`,
       [adminSession, adminRows[0]?.id || 991, adminUser, 'Administrator', 'authed']
     );
     adminCookie = `zeme_session=${adminSession}`;
@@ -45,7 +50,12 @@ describe('US24: Guardrails of the AI Assistant', () => {
     await pool.query(
       `INSERT INTO sessions (id, user_id, username, role, status, expires_at)
        VALUES ($1, $2, $3, $4, $5, NOW() + INTERVAL '1 day')
-       ON CONFLICT (id) DO NOTHING`,
+       ON CONFLICT (id) DO UPDATE SET
+         user_id = EXCLUDED.user_id,
+         username = EXCLUDED.username,
+         role = EXCLUDED.role,
+         status = EXCLUDED.status,
+         expires_at = EXCLUDED.expires_at`,
       [studentSession, studentRows[0]?.id || 992, studentUser, 'Student', 'authed']
     );
     studentCookie = `zeme_session=${studentSession}`;

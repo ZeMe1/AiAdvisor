@@ -3,6 +3,7 @@ import { groupRepository } from '../repositories/group.repository.mjs';
 import { userRepository } from '../repositories/user.repository.mjs';
 import { GRADE_POINTS } from './prerequisite.service.mjs';
 import { presenceService } from './presence.service.mjs';
+import { auditService, AUDIT_ACTIONS } from './audit.service.mjs';
 import { HttpError } from '../errors/http-error.mjs';
 
 export const FORBIDDEN_ADVISOR_MSG = 'You can only message your own group advisor';
@@ -43,11 +44,21 @@ export class MessagesService {
     return clean;
   }
 
-  async assertAdvisorOwnsStudent(advisorUsername, role, studentUsername) {
+  async assertAdvisorOwnsStudent(advisorUsername, role, studentUsername, meta = {}) {
     if (!advisorUsername) {
       throw HttpError.unauthorized('not authenticated');
     }
     if (role !== 'Advisor') {
+      await auditService.log({
+        actorUsername: String(advisorUsername).trim(),
+        actorRole: role || 'Student',
+        action: AUDIT_ACTIONS.UNAUTHORIZED_CHAT_ACCESS,
+        targetType: 'advisor_thread',
+        targetId: String(studentUsername || '').trim(),
+        status: 'DENIED',
+        ipAddress: meta?.ipAddress || '',
+        details: { reason: 'Only advisors can access advisor conversations' },
+      });
       throw HttpError.forbidden('Only advisors can access advisor conversations');
     }
 
@@ -62,6 +73,16 @@ export class MessagesService {
       !membership.advisor_username ||
       membership.advisor_username.toLowerCase() !== String(advisorUsername).trim().toLowerCase()
     ) {
+      await auditService.log({
+        actorUsername: String(advisorUsername).trim(),
+        actorRole: role,
+        action: AUDIT_ACTIONS.UNAUTHORIZED_CHAT_ACCESS,
+        targetType: 'advisor_thread',
+        targetId: cleanStudent,
+        status: 'DENIED',
+        ipAddress: meta?.ipAddress || '',
+        details: { reason: 'Access denied: student is not in your assigned groups' },
+      });
       throw HttpError.forbidden('Access denied: student is not in your assigned groups');
     }
 
@@ -163,7 +184,7 @@ export class MessagesService {
    * enforce strict group-advisor ACL, mark advisor's messages read,
    * and attach live advisor presence + office hours (US30).
    */
-  async getStudentConversation(studentUsername, requestedAdvisorUsername = null) {
+  async getStudentConversation(studentUsername, requestedAdvisorUsername = null, meta = {}) {
     if (!studentUsername) {
       throw HttpError.unauthorized('not authenticated');
     }
@@ -175,6 +196,16 @@ export class MessagesService {
     if (requestedAdvisor) {
       const assignedAdvisor = membership?.advisor_username || '';
       if (!assignedAdvisor || assignedAdvisor.toLowerCase() !== requestedAdvisor.toLowerCase()) {
+        await auditService.log({
+          actorUsername: cleanStudent,
+          actorRole: meta?.role || 'Student',
+          action: AUDIT_ACTIONS.UNAUTHORIZED_CHAT_ACCESS,
+          targetType: 'advisor_dialog',
+          targetId: requestedAdvisor,
+          status: 'DENIED',
+          ipAddress: meta?.ipAddress || '',
+          details: { reason: FORBIDDEN_ADVISOR_MSG },
+        });
         throw HttpError.forbidden(FORBIDDEN_ADVISOR_MSG);
       }
     }
@@ -233,7 +264,7 @@ export class MessagesService {
   /**
    * US26: Send plain-text message from student to their assigned group advisor.
    */
-  async sendStudentMessage(studentUsername, { advisorUsername = null, content } = {}) {
+  async sendStudentMessage(studentUsername, { advisorUsername = null, content } = {}, meta = {}) {
     if (!studentUsername) {
       throw HttpError.unauthorized('not authenticated');
     }
@@ -246,6 +277,16 @@ export class MessagesService {
     if (requestedAdvisor) {
       const assignedAdvisor = membership?.advisor_username || '';
       if (!assignedAdvisor || assignedAdvisor.toLowerCase() !== requestedAdvisor.toLowerCase()) {
+        await auditService.log({
+          actorUsername: cleanStudent,
+          actorRole: meta?.role || 'Student',
+          action: AUDIT_ACTIONS.UNAUTHORIZED_CHAT_ACCESS,
+          targetType: 'advisor_dialog',
+          targetId: requestedAdvisor,
+          status: 'DENIED',
+          ipAddress: meta?.ipAddress || '',
+          details: { reason: FORBIDDEN_ADVISOR_MSG },
+        });
         throw HttpError.forbidden(FORBIDDEN_ADVISOR_MSG);
       }
     }
@@ -270,9 +311,9 @@ export class MessagesService {
   /**
    * US26 / US27: Send plain-text reply from advisor to a student in their assigned group.
    */
-  async sendAdvisorMessage(advisorUsername, role, studentUsername, { content } = {}) {
+  async sendAdvisorMessage(advisorUsername, role, studentUsername, { content } = {}, meta = {}) {
     const cleanContent = this.normalizeContent(content, 'Message');
-    const membership = await this.assertAdvisorOwnsStudent(advisorUsername, role, studentUsername);
+    const membership = await this.assertAdvisorOwnsStudent(advisorUsername, role, studentUsername, meta);
 
     const cleanAdvisor = String(advisorUsername).trim();
     const cleanStudent = String(studentUsername).trim();
@@ -294,11 +335,21 @@ export class MessagesService {
    * US27: Advisor Inbox — list all assigned groups & students with unread counters,
    * read-only academic snapshots, and default sort by newest unread messages first.
    */
-  async getAdvisorInbox(advisorUsername, role) {
+  async getAdvisorInbox(advisorUsername, role, meta = {}) {
     if (!advisorUsername) {
       throw HttpError.unauthorized('not authenticated');
     }
     if (role !== 'Advisor') {
+      await auditService.log({
+        actorUsername: String(advisorUsername).trim(),
+        actorRole: role || 'Student',
+        action: AUDIT_ACTIONS.UNAUTHORIZED_CHAT_ACCESS,
+        targetType: 'advisor_inbox',
+        targetId: 'inbox',
+        status: 'DENIED',
+        ipAddress: meta?.ipAddress || '',
+        details: { reason: 'Only advisors can access the advisor inbox' },
+      });
       throw HttpError.forbidden('Only advisors can access the advisor inbox');
     }
 
@@ -441,11 +492,21 @@ export class MessagesService {
     };
   }
 
-  async assertAdvisorOwnsGroup(advisorUsername, role, groupId) {
+  async assertAdvisorOwnsGroup(advisorUsername, role, groupId, meta = {}) {
     if (!advisorUsername) {
       throw HttpError.unauthorized('not authenticated');
     }
     if (role !== 'Advisor') {
+      await auditService.log({
+        actorUsername: String(advisorUsername).trim(),
+        actorRole: role || 'Student',
+        action: AUDIT_ACTIONS.UNAUTHORIZED_CHAT_ACCESS,
+        targetType: 'group_announcements',
+        targetId: String(groupId ?? ''),
+        status: 'DENIED',
+        ipAddress: meta?.ipAddress || '',
+        details: { reason: 'Only advisors can manage group announcements' },
+      });
       throw HttpError.forbidden('Only advisors can manage group announcements');
     }
 
@@ -463,6 +524,16 @@ export class MessagesService {
       !group.advisor_username ||
       group.advisor_username.trim().toLowerCase() !== String(advisorUsername).trim().toLowerCase()
     ) {
+      await auditService.log({
+        actorUsername: String(advisorUsername).trim(),
+        actorRole: role,
+        action: AUDIT_ACTIONS.UNAUTHORIZED_CHAT_ACCESS,
+        targetType: 'group_announcements',
+        targetId: group.name || String(numericGroupId),
+        status: 'DENIED',
+        ipAddress: meta?.ipAddress || '',
+        details: { reason: 'Access denied: you are not assigned to this group' },
+      });
       throw HttpError.forbidden('Access denied: you are not assigned to this group');
     }
 
@@ -473,8 +544,8 @@ export class MessagesService {
    * US27: Open a specific student thread as Advisor, enforce assigned-group ACL,
    * reset unread counter to 0 immediately, and return dialog + read-only snapshot.
    */
-  async getAdvisorStudentThread(advisorUsername, role, studentUsername) {
-    const membership = await this.assertAdvisorOwnsStudent(advisorUsername, role, studentUsername);
+  async getAdvisorStudentThread(advisorUsername, role, studentUsername, meta = {}) {
+    const membership = await this.assertAdvisorOwnsStudent(advisorUsername, role, studentUsername, meta);
 
     const cleanAdvisor = String(advisorUsername).trim();
     const cleanStudent = String(studentUsername).trim();
@@ -512,9 +583,9 @@ export class MessagesService {
    * US29: Broadcast a plain-text announcement (<= 2000 chars) to all current members
    * of an advisor's assigned group.
    */
-  async sendGroupAnnouncement(advisorUsername, role, groupId, { content } = {}) {
+  async sendGroupAnnouncement(advisorUsername, role, groupId, { content } = {}, meta = {}) {
     const cleanContent = this.normalizeContent(content, 'Announcement');
-    const group = await this.assertAdvisorOwnsGroup(advisorUsername, role, groupId);
+    const group = await this.assertAdvisorOwnsGroup(advisorUsername, role, groupId, meta);
     const cleanAdvisor = String(advisorUsername).trim();
 
     const members = await groupRepository.listGroupMembers(group.id);
@@ -551,8 +622,8 @@ export class MessagesService {
   /**
    * US29: List announcements for an advisor's group with delivery & read counters.
    */
-  async getGroupAnnouncementsForAdvisor(advisorUsername, role, groupId) {
-    const group = await this.assertAdvisorOwnsGroup(advisorUsername, role, groupId);
+  async getGroupAnnouncementsForAdvisor(advisorUsername, role, groupId, meta = {}) {
+    const group = await this.assertAdvisorOwnsGroup(advisorUsername, role, groupId, meta);
     const cleanAdvisor = String(advisorUsername).trim();
 
     await presenceService.touchUserPresence(cleanAdvisor, true);

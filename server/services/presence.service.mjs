@@ -1,5 +1,6 @@
 import { presenceRepository } from '../repositories/presence.repository.mjs';
 import { groupRepository } from '../repositories/group.repository.mjs';
+import { auditService, AUDIT_ACTIONS } from './audit.service.mjs';
 import { HttpError } from '../errors/http-error.mjs';
 
 export const ONLINE_THRESHOLD_MS = 2 * 60 * 1000; // 2 minutes
@@ -134,7 +135,7 @@ export class PresenceService {
     };
   }
 
-  async getAdvisorPresenceForStudent(studentUsername, targetAdvisorUsername = null, nowMs = Date.now()) {
+  async getAdvisorPresenceForStudent(studentUsername, targetAdvisorUsername = null, nowMs = Date.now(), meta = {}) {
     if (!studentUsername) {
       throw HttpError.unauthorized('not authenticated');
     }
@@ -142,10 +143,20 @@ export class PresenceService {
     const membership = await groupRepository.getStudentGroupAndAdvisor(studentUsername);
     const requestedAdvisor = targetAdvisorUsername ? String(targetAdvisorUsername).trim() : null;
 
-    // Privacy check (US30 + US26): students cannot inspect presence of another group's advisor
+    // Privacy check (US30 + US26 + US34 audit): students cannot inspect presence of another group's advisor
     if (requestedAdvisor) {
       const assignedAdvisor = membership?.advisor_username || '';
       if (!assignedAdvisor || assignedAdvisor.toLowerCase() !== requestedAdvisor.toLowerCase()) {
+        await auditService.log({
+          actorUsername: String(studentUsername).trim(),
+          actorRole: meta?.role || 'Student',
+          action: AUDIT_ACTIONS.UNAUTHORIZED_CHAT_ACCESS,
+          targetType: 'advisor_presence',
+          targetId: requestedAdvisor,
+          status: 'DENIED',
+          ipAddress: meta?.ipAddress || '',
+          details: { reason: 'You can only message your own group advisor' },
+        });
         throw HttpError.forbidden('You can only message your own group advisor');
       }
     }

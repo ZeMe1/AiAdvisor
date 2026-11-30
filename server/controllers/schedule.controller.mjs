@@ -4,6 +4,7 @@ import { curriculumService } from '../services/curriculum.service.mjs';
 import { recommendationService } from '../services/recommendation.service.mjs';
 import { simulationService } from '../services/simulation.service.mjs';
 import { planService } from '../services/plan.service.mjs';
+import { analyticsRepository } from '../repositories/analytics.repository.mjs';
 
 export class ScheduleController {
   async getMe(req, res) {
@@ -12,6 +13,9 @@ export class ScheduleController {
     const username = req.client?.localUsername || req.session?.username;
     if (data && username && (!data.user || !data.user.username)) {
       data.user = { ...(data.user || {}), username };
+    }
+    if (username) {
+      analyticsRepository.recordEventSafe({ username, eventType: 'portal_active' });
     }
     res.json(data);
   }
@@ -42,6 +46,10 @@ export class ScheduleController {
 
   async getRecommendations(req, res) {
     const data = await recommendationService.getRecommendations(req.client);
+    const username = req.client?.localUsername || req.session?.username;
+    if (username) {
+      analyticsRepository.recordEventSafe({ username, eventType: 'ai_recommendation' });
+    }
     res.json(data);
   }
 
@@ -58,12 +66,28 @@ export class ScheduleController {
   async getSections(req, res) {
     const { code, mufSqId } = req.query;
     const data = await scheduleService.getSections(req.client, code, mufSqId);
+    const username = req.client?.localUsername || req.session?.username;
+    if (username && code) {
+      analyticsRepository.recordEventSafe({
+        username,
+        eventType: 'course_view',
+        courseCode: code,
+      });
+    }
     res.json(data);
   }
 
   async search(req, res) {
     const { code } = req.query;
     const data = await scheduleService.searchCourse(req.client, code);
+    const username = req.client?.localUsername || req.session?.username;
+    if (username && code) {
+      analyticsRepository.recordEventSafe({
+        username,
+        eventType: 'course_view',
+        courseCode: code,
+      });
+    }
     res.json(data);
   }
 
@@ -96,6 +120,10 @@ export class ScheduleController {
       targetSemester,
       maxEcts,
     });
+    const username = req.client?.localUsername || req.session?.username;
+    if (username) {
+      analyticsRepository.recordEventSafe({ username, eventType: 'study_plan_generated' });
+    }
     res.json(result);
   }
 

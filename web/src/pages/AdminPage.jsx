@@ -6,13 +6,16 @@ import { useToast } from '../shared/ui/Toast.jsx';
 import ConfirmModal from '../shared/ui/ConfirmModal.jsx';
 import EnglishDatePicker from '../shared/ui/EnglishDatePicker.jsx';
 import { clearRecommendationsCache } from './RecommendationsPage.jsx';
+import AdminAnalyticsTab from '../components/AdminAnalyticsTab.jsx';
+import AdminReportsAuditTab from '../components/AdminReportsAuditTab.jsx';
 
 export default function AdminPage() {
   const navigate = useNavigate();
   const toast = useToast();
   const { profile } = useAuthStore();
 
-  const [activeTab, setActiveTab] = useState('users'); // 'users' | 'groups'
+  const [activeTab, setActiveTab] = useState('users');
+  const [preselectedReportGroupId, setPreselectedReportGroupId] = useState(null);
 
   // Users state
   const [users, setUsers] = useState([]);
@@ -954,7 +957,7 @@ export default function AdminPage() {
             <h2 style={{ margin: 0 }}>Administrator Control Panel</h2>
           </div>
 
-          <div style={{ display: 'flex', gap: '0.5rem' }}>
+          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
             <button
               className={activeTab === 'users' ? 'btn btn-primary' : 'btn'}
               onClick={() => setActiveTab('users')}
@@ -990,6 +993,18 @@ export default function AdminPage() {
               onClick={() => setActiveTab('logs')}
             >
               Assistant Logs
+            </button>
+            <button
+              className={activeTab === 'analytics' ? 'btn btn-primary' : 'btn'}
+              onClick={() => setActiveTab('analytics')}
+            >
+              Analytics
+            </button>
+            <button
+              className={activeTab === 'reports' ? 'btn btn-primary' : 'btn'}
+              onClick={() => setActiveTab('reports')}
+            >
+              Reports & Audit
             </button>
           </div>
         </div>
@@ -2320,6 +2335,21 @@ export default function AdminPage() {
               )}
             </div>
           </div>
+        )}
+
+        {/* ================= TAB 7: PLATFORM ANALYTICS (US31) ================= */}
+        {activeTab === 'analytics' && (
+          <AdminAnalyticsTab
+            onOpenGroupReport={(gid) => {
+              setPreselectedReportGroupId(gid);
+              setActiveTab('reports');
+            }}
+          />
+        )}
+
+        {/* ================= TAB 8: DEANERY REPORTS, AUDIT TRAIL & SYSTEM HEALTH (US32-US35) ================= */}
+        {activeTab === 'reports' && (
+          <AdminReportsAuditTab initialGroupId={preselectedReportGroupId} />
         )}
       </div>
 

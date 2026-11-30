@@ -19,6 +19,33 @@ async function j(url, opts = {}) {
   return data;
 }
 
+async function downloadBlob(url) {
+  const res = await fetch(url);
+  if (!res.ok) {
+    let message = res.statusText || 'Failed to download report';
+    try {
+      const text = await res.text();
+      const parsed = JSON.parse(text);
+      if (parsed?.error) message = parsed.error;
+    } catch {
+      // keep fallback statusText
+    }
+    const err = new Error(message);
+    err.status = res.status;
+    throw err;
+  }
+
+  const disposition = res.headers.get('content-disposition') || '';
+  const match = disposition.match(/filename="?([^";]+)"?/i);
+  const filename = match ? match[1].trim() : null;
+  const blob = await res.blob();
+  return {
+    blob,
+    filename,
+    contentType: res.headers.get('content-type') || '',
+  };
+}
+
 const post = (body) => ({ method: 'POST', body: JSON.stringify(body) });
 
 export const api = {
@@ -107,4 +134,31 @@ export const api = {
     j(`/api/messages/advisor/groups/${encodeURIComponent(groupId)}/announcements`),
   sendAdvisorGroupAnnouncement: (groupId, content) =>
     j(`/api/messages/advisor/groups/${encodeURIComponent(groupId)}/announcements`, post({ content })),
+  health: () => j('/api/health'),
+  adminGetAnalytics: (params = {}) => {
+    const qs = new URLSearchParams(
+      Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '')
+    ).toString();
+    return j(`/api/admin/analytics${qs ? `?${qs}` : ''}`);
+  },
+  adminPreviewGroupReport: (groupId, semester = 'current') => {
+    const qs = new URLSearchParams({ semester: semester || 'current' }).toString();
+    return j(`/api/admin/reports/groups/${encodeURIComponent(groupId)}/preview?${qs}`);
+  },
+  adminExportGroupReport: (groupId, { format = 'csv', semester = 'current' } = {}) => {
+    const qs = new URLSearchParams({
+      format: format || 'csv',
+      semester: semester || 'current',
+    }).toString();
+    return downloadBlob(`/api/admin/reports/groups/${encodeURIComponent(groupId)}/export?${qs}`);
+  },
+  adminGetAuditLogs: (params = {}) => {
+    const qs = new URLSearchParams(
+      Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '')
+    ).toString();
+    return j(`/api/admin/audit-logs${qs ? `?${qs}` : ''}`);
+  },
+  adminGetSystemOverview: () => j('/api/admin/system/overview'),
+  adminRunRetentionCleanup: () =>
+    j('/api/admin/system/retention-cleanup', { method: 'POST' }),
 };
