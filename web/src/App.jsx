@@ -15,6 +15,7 @@ import RoadmapPage from './pages/RoadmapPage.jsx';
 import RecommendationsPage from './pages/RecommendationsPage.jsx';
 import SimulationPage from './pages/SimulationPage.jsx';
 import MessagesPage from './pages/MessagesPage.jsx';
+import ProgressPage from './pages/ProgressPage.jsx';
 import AiAssistantChat from './components/AiAssistantChat.jsx';
 
 export default function App() {
@@ -48,6 +49,8 @@ export default function App() {
           )}
           <Routes>
             <Route path="/" element={<HomePage />} />
+            <Route path="/progress" element={<ProgressPage />} />
+            <Route path="/transcript" element={<ProgressPage initialSection="transcript" />} />
             <Route path="/recommendations" element={<RecommendationsPage />} />
             <Route path="/roadmap" element={<RoadmapPage />} />
             <Route path="/simulation" element={<SimulationPage />} />

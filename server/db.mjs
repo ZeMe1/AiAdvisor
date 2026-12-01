@@ -68,29 +68,48 @@ const memTables = {
     { id: 1, name: 'CS-23-1', program: 'Information Systems', study_year: 1, advisor_username: null, created_at: new Date() }
   ],
   group_members: [],
-  prerequisites: [],
+  prerequisites: [
+    { id: 1, course_code: 'CSS 108', prereq_code: 'CSS 105', prereq_course_code: 'CSS 105', min_grade: 'D', type: 'prerequisite', created_at: new Date().toISOString() },
+    { id: 2, course_code: 'CSS 215', prereq_code: 'CSS 108', prereq_course_code: 'CSS 108', min_grade: 'D', type: 'prerequisite', created_at: new Date().toISOString() },
+    { id: 3, course_code: 'CSS 216', prereq_code: 'CSS 108', prereq_course_code: 'CSS 108', min_grade: 'D', type: 'prerequisite', created_at: new Date().toISOString() },
+    { id: 4, course_code: 'INF 318', prereq_code: 'CSS 108', prereq_course_code: 'CSS 108', min_grade: 'D', type: 'prerequisite', created_at: new Date().toISOString() },
+    { id: 5, course_code: 'INF 376', prereq_code: 'CSS 215', prereq_course_code: 'CSS 215', min_grade: 'D', type: 'prerequisite', created_at: new Date().toISOString() },
+    { id: 6, course_code: 'MAT 138', prereq_code: 'MAT 137', prereq_course_code: 'MAT 137', min_grade: 'D', type: 'prerequisite', created_at: new Date().toISOString() },
+    { id: 7, course_code: 'MDE 292', prereq_code: 'MDE 291', prereq_course_code: 'MDE 291', min_grade: 'D', type: 'prerequisite', created_at: new Date().toISOString() },
+    { id: 8, course_code: 'MDE 293', prereq_code: 'MDE 292', prereq_course_code: 'MDE 292', min_grade: 'D', type: 'prerequisite', created_at: new Date().toISOString() },
+    { id: 9, course_code: 'MDE 294', prereq_code: 'MDE 293', prereq_course_code: 'MDE 293', min_grade: 'D', type: 'prerequisite', created_at: new Date().toISOString() },
+    { id: 10, course_code: 'CS 201', prereq_code: 'CS 101', prereq_course_code: 'CS 101', min_grade: 'C', type: 'prerequisite', created_at: new Date().toISOString() },
+    { id: 11, course_code: 'MATH 201', prereq_code: 'MATH 101', prereq_course_code: 'MATH 101', min_grade: 'D', type: 'prerequisite', created_at: new Date().toISOString() },
+    { id: 12, course_code: 'CS 301', prereq_code: 'CS 201', prereq_course_code: 'CS 201', min_grade: 'C', type: 'prerequisite', created_at: new Date().toISOString() },
+  ],
   course_catalog: [
-    { code: 'CSS 105', name: 'Fundamentals of Programming', ects: 5, description: 'Introduces programming fundamentals, algorithmic thinking, basic data types, and structured coding.' },
-    { code: 'CSS 108', name: 'Programming Technologies', ects: 5, description: 'Covers programming technologies, OOP principles, modular design, and core software development workflows.' },
-    { code: 'CSS 215', name: 'Data Structures & Algorithms', ects: 5, description: 'Covers core data structures (lists, trees, graphs, hash tables) and algorithm analysis.' },
-    { code: 'CSS 216', name: 'Mobile Application Development', ects: 5, description: 'Covers mobile application architecture, UI components, state management, and platform APIs.' },
-    { code: 'CSS 280', name: 'Web Development Basics', ects: 5, description: 'Covers foundational web technologies including HTML, CSS, JavaScript, and client-server communication.' },
-    { code: 'CSS 305', name: 'Database Systems', ects: 5, description: 'Covers relational database design, SQL, normalization, indexing, and transaction management.' },
-    { code: 'CSS 311', name: 'Operating Systems', ects: 5, description: 'Covers operating system concepts including processes, threads, scheduling, memory management, and file systems.' },
-    { code: 'CSS 320', name: 'Software Engineering', ects: 5, description: 'Covers software engineering methodologies, requirements analysis, architecture, testing, and version control.' },
-    { code: 'CSS 405', name: 'Artificial Intelligence', ects: 5, description: 'Covers artificial intelligence principles, search algorithms, knowledge representation, and machine learning basics.' },
-    { code: 'INF 318', name: 'Computer Networks', ects: 5, description: 'Covers computer network architectures, TCP/IP protocols, routing, switching, and network diagnostics.' },
-    { code: 'INF 376', name: 'Information Security', ects: 5, description: 'Covers information security fundamentals, cryptography, threat modeling, access control, and secure systems.' },
-    { code: 'INF 451', name: 'Cloud Computing & DevOps', ects: 5, description: 'Covers cloud infrastructure, containerization, CI/CD pipelines, orchestration, and DevOps practices.' },
-    { code: 'MAT 137', name: 'Mathematics 1', ects: 5, description: 'Covers foundational university mathematics including limits, derivatives, and differential calculus.' },
-    { code: 'MAT 138', name: 'Mathematics 2', ects: 5, description: 'Covers integral calculus, multivariable techniques, series, and mathematical applications.' },
-    { code: 'CS 101', name: 'Introduction to Computer Science', ects: 5, description: 'Covers foundational programming concepts, variables, control flow, functions, and problem-solving techniques.' },
-    { code: 'CS 201', name: 'Intermediate Programming', ects: 5, description: 'Covers intermediate programming, object-oriented design, recursion, memory management, and modular software development.' },
-    { code: 'CS 301', name: 'Algorithms and Complexity', ects: 5, description: 'Covers algorithm design and analysis, complexity theory, sorting, graph algorithms, and dynamic programming.' },
-    { code: 'CS 401', name: 'Advanced Distributed Systems', ects: 5, description: 'Covers distributed computing architectures, consensus protocols, replication, fault tolerance, and scalable systems.' },
-    { code: 'MATH 101', name: 'Calculus I', ects: 5, description: 'Covers limits, continuity, differentiation, and applications of single-variable calculus.' },
-    { code: 'MATH 201', name: 'Linear Algebra', ects: 5, description: 'Covers vector spaces, matrices, determinants, linear transformations, eigenvalues, and eigenvectors.' },
-    { code: 'HIST 101', name: 'History of Kazakhstan', ects: 5, description: 'Covers key historical periods, cultural heritage, and statehood development of Kazakhstan.' }
+    { code: 'CSS 105', name: 'Fundamentals of Programming', ects: 5, description: 'Introduces programming fundamentals, algorithmic thinking, basic data types, and structured coding.', created_at: new Date().toISOString() },
+    { code: 'CSS 108', name: 'Programming Technologies', ects: 5, description: 'Covers programming technologies, OOP principles, modular design, and core software development workflows.', created_at: new Date().toISOString() },
+    { code: 'CSS 215', name: 'Data Structures & Algorithms', ects: 5, description: 'Covers core data structures (lists, trees, graphs, hash tables) and algorithm analysis.', created_at: new Date().toISOString() },
+    { code: 'CSS 216', name: 'Mobile Application Development', ects: 5, description: 'Covers mobile application architecture, UI components, state management, and platform APIs.', created_at: new Date().toISOString() },
+    { code: 'CSS 280', name: 'Web Development Basics', ects: 5, description: 'Covers foundational web technologies including HTML, CSS, JavaScript, and client-server communication.', created_at: new Date().toISOString() },
+    { code: 'CSS 305', name: 'Database Systems', ects: 5, description: 'Covers relational database design, SQL, normalization, indexing, and transaction management.', created_at: new Date().toISOString() },
+    { code: 'CSS 311', name: 'Operating Systems', ects: 5, description: 'Covers operating system concepts including processes, threads, scheduling, memory management, and file systems.', created_at: new Date().toISOString() },
+    { code: 'CSS 320', name: 'Software Engineering', ects: 5, description: 'Covers software engineering methodologies, requirements analysis, architecture, testing, and version control.', created_at: new Date().toISOString() },
+    { code: 'CSS 405', name: 'Artificial Intelligence', ects: 5, description: 'Covers artificial intelligence principles, search algorithms, knowledge representation, and machine learning basics.', created_at: new Date().toISOString() },
+    { code: 'INF 318', name: 'Computer Networks', ects: 5, description: 'Covers computer network architectures, TCP/IP protocols, routing, switching, and network diagnostics.', created_at: new Date().toISOString() },
+    { code: 'INF 376', name: 'Information Security', ects: 5, description: 'Covers information security fundamentals, cryptography, threat modeling, access control, and secure systems.', created_at: new Date().toISOString() },
+    { code: 'INF 451', name: 'Cloud Computing & DevOps', ects: 5, description: 'Covers cloud infrastructure, containerization, CI/CD pipelines, orchestration, and DevOps practices.', created_at: new Date().toISOString() },
+    { code: 'MAT 137', name: 'Mathematics 1', ects: 5, description: 'Covers foundational university mathematics including limits, derivatives, and differential calculus.', created_at: new Date().toISOString() },
+    { code: 'MAT 138', name: 'Mathematics 2', ects: 5, description: 'Covers integral calculus, multivariable techniques, series, and mathematical applications.', created_at: new Date().toISOString() },
+    { code: 'MDE 162', name: 'Academic English 1', ects: 3, description: 'Develops academic reading, writing, listening, and speaking skills in English.', created_at: new Date().toISOString() },
+    { code: 'MDE 171', name: 'Academic English 2', ects: 3, description: 'Advances research writing, critical argumentation, and academic presentation skills in English.', created_at: new Date().toISOString() },
+    { code: 'MDE 291', name: 'Philosophy', ects: 3, description: 'Examines fundamental philosophical traditions, epistemology, ethics, and critical thinking.', created_at: new Date().toISOString() },
+    { code: 'MDE 292', name: 'Sociology & Social Science', ects: 3, description: 'Covers social structures, institutions, cultural dynamics, and contemporary sociological methods.', created_at: new Date().toISOString() },
+    { code: 'MDE 293', name: 'Kazakh Language 1', ects: 3, description: 'Develops communicative and academic proficiency in the Kazakh language.', created_at: new Date().toISOString() },
+    { code: 'MDE 294', name: 'Kazakh Language 2', ects: 3, description: 'Advances professional, academic, and formal communication skills in the Kazakh language.', created_at: new Date().toISOString() },
+    { code: 'CS 101', name: 'Introduction to Computer Science', ects: 5, description: 'Covers foundational programming concepts, variables, control flow, functions, and problem-solving techniques.', created_at: new Date().toISOString() },
+    { code: 'CS 201', name: 'Intermediate Programming', ects: 5, description: 'Covers intermediate programming, object-oriented design, recursion, memory management, and modular software development.', created_at: new Date().toISOString() },
+    { code: 'CS 301', name: 'Algorithms and Complexity', ects: 5, description: 'Covers algorithm design and analysis, complexity theory, sorting, graph algorithms, and dynamic programming.', created_at: new Date().toISOString() },
+    { code: 'CS 401', name: 'Advanced Distributed Systems', ects: 5, description: 'Covers distributed computing architectures, consensus protocols, replication, fault tolerance, and scalable systems.', created_at: new Date().toISOString() },
+    { code: 'MATH 101', name: 'Calculus I', ects: 5, description: 'Covers limits, continuity, differentiation, and applications of single-variable calculus.', created_at: new Date().toISOString() },
+    { code: 'MATH 201', name: 'Linear Algebra', ects: 5, description: 'Covers vector spaces, matrices, determinants, linear transformations, eigenvalues, and eigenvectors.', created_at: new Date().toISOString() },
+    { code: 'HIST 101', name: 'History of Kazakhstan', ects: 5, description: 'Covers key historical periods, cultural heritage, and statehood development of Kazakhstan.', created_at: new Date().toISOString() }
   ],
   program_curriculums: [],
   program_curriculum_courses: [],
@@ -109,6 +128,8 @@ const memTables = {
   group_announcement_reads: [],
   audit_logs: [],
   analytics_events: [],
+  student_transcript_uploads: [],
+  student_transcript_entries: [],
 };
 
 let nextUserId = memTables.users.length + 1;
@@ -123,6 +144,9 @@ let nextAdvisorMsgId = 1;
 let nextAnnouncementId = 1;
 let nextAuditLogId = 1;
 let nextAnalyticsEventId = 1;
+let nextPrereqId = 100;
+let nextTranscriptUploadId = 1;
+let nextTranscriptEntryId = 1;
 
 function handleMemQuery(sql, params = []) {
   const norm = sql.trim().replace(/\s+/g, ' ');
@@ -390,18 +414,115 @@ function handleMemQuery(sql, params = []) {
 
   // --- PREREQUISITES ---
   if (upper.startsWith('SELECT') && upper.includes('FROM PREREQUISITES') && !upper.includes('COURSE_CATALOG')) {
-    return { rows: [...memTables.prerequisites], rowCount: memTables.prerequisites.length };
+    const rows = [...memTables.prerequisites]
+      .map((r) => {
+        const prereq = r.prereq_code || r.prereq_course_code;
+        return {
+          id: r.id,
+          course_code: r.course_code,
+          prereq_code: prereq,
+          prereq_course_code: prereq,
+          min_grade: r.min_grade || 'D',
+          type: r.type || 'prerequisite',
+          created_at: r.created_at || new Date().toISOString(),
+        };
+      })
+      .sort((a, b) => a.course_code.localeCompare(b.course_code) || a.prereq_code.localeCompare(b.prereq_code));
+    return { rows, rowCount: rows.length };
   }
 
   if (upper.startsWith('INSERT INTO PREREQUISITES')) {
-    const [course_code, prereq_course_code, min_grade, type] = params;
-    const rule = { course_code, prereq_course_code, min_grade: min_grade || 'D', type: type || 'prerequisite' };
+    if (!params || params.length === 0) {
+      return { rows: [], rowCount: 0 };
+    }
+    const course_code = String(params[0] || '').toUpperCase().trim();
+    const prereq_code = String(params[1] || '').toUpperCase().trim();
+    const min_grade = String(params[2] || 'D').toUpperCase().trim();
+    const type = String(params[3] || 'prerequisite').toLowerCase().trim();
     const idx = memTables.prerequisites.findIndex(
-      (r) => r.course_code.toUpperCase() === course_code.toUpperCase() && r.prereq_course_code.toUpperCase() === prereq_course_code.toUpperCase()
+      (r) =>
+        r.course_code.toUpperCase() === course_code &&
+        (r.prereq_code || r.prereq_course_code || '').toUpperCase() === prereq_code
     );
-    if (idx >= 0) memTables.prerequisites[idx] = rule;
-    else memTables.prerequisites.push(rule);
+    if (idx >= 0) {
+      if (upper.includes('DO NOTHING')) {
+        return { rows: [], rowCount: 0 };
+      }
+      memTables.prerequisites[idx] = {
+        ...memTables.prerequisites[idx],
+        course_code,
+        prereq_code,
+        prereq_course_code: prereq_code,
+        min_grade,
+        type,
+      };
+      return { rows: [memTables.prerequisites[idx]], rowCount: 1 };
+    }
+    const rule = {
+      id: nextPrereqId++,
+      course_code,
+      prereq_code,
+      prereq_course_code: prereq_code,
+      min_grade,
+      type,
+      created_at: new Date().toISOString(),
+    };
+    memTables.prerequisites.push(rule);
     return { rows: [rule], rowCount: 1 };
+  }
+
+  if (upper.startsWith('DELETE FROM PREREQUISITES')) {
+    if (upper.includes('WHERE ID = $1')) {
+      const targetId = Number(params[0]);
+      const removed = memTables.prerequisites.filter((r) => Number(r.id) === targetId);
+      memTables.prerequisites = memTables.prerequisites.filter((r) => Number(r.id) !== targetId);
+      return { rows: removed, rowCount: removed.length };
+    }
+    if (params.length >= 2 && upper.includes('COURSE_CODE') && (upper.includes('PREREQ_CODE') || upper.includes('PREREQ_COURSE_CODE'))) {
+      const cCode = String(params[0] || '').toUpperCase().trim();
+      const pCode = String(params[1] || '').toUpperCase().trim();
+      const removed = memTables.prerequisites.filter(
+        (r) =>
+          r.course_code.toUpperCase().trim() === cCode &&
+          (r.prereq_code || r.prereq_course_code || '').toUpperCase().trim() === pCode
+      );
+      memTables.prerequisites = memTables.prerequisites.filter(
+        (r) =>
+          !(
+            r.course_code.toUpperCase().trim() === cCode &&
+            (r.prereq_code || r.prereq_course_code || '').toUpperCase().trim() === pCode
+          )
+      );
+      return { rows: removed, rowCount: removed.length };
+    }
+    if (upper.includes('ANY')) {
+      const set = new Set((Array.isArray(params[0]) ? params[0] : []).map((c) => String(c).toUpperCase().trim()));
+      const removed = memTables.prerequisites.filter(
+        (r) =>
+          set.has(r.course_code.toUpperCase().trim()) ||
+          set.has((r.prereq_code || r.prereq_course_code || '').toUpperCase().trim())
+      );
+      memTables.prerequisites = memTables.prerequisites.filter(
+        (r) =>
+          !set.has(r.course_code.toUpperCase().trim()) &&
+          !set.has((r.prereq_code || r.prereq_course_code || '').toUpperCase().trim())
+      );
+      return { rows: removed, rowCount: removed.length };
+    }
+    if (upper.includes('LIKE')) {
+      const rawLike = params[0] || (norm.match(/LIKE\s+'([^']+)'/i)?.[1] ?? '');
+      const prefix = String(rawLike).toUpperCase().replace(/%$/, '');
+      if (prefix) {
+        const before = memTables.prerequisites.length;
+        memTables.prerequisites = memTables.prerequisites.filter(
+          (r) =>
+            !r.course_code.toUpperCase().startsWith(prefix) &&
+            !(r.prereq_code || r.prereq_course_code || '').toUpperCase().startsWith(prefix)
+        );
+        return { rows: [], rowCount: before - memTables.prerequisites.length };
+      }
+    }
+    return { rows: [], rowCount: 0 };
   }
 
   // --- STUDENT GROUPS & MEMBERS ---
@@ -527,35 +648,117 @@ function handleMemQuery(sql, params = []) {
     };
   }
 
-  // --- CURRICULUMS ---
-  if (upper.includes('FROM COURSE_CATALOG') || upper.includes('SELECT 1 FROM COURSE_CATALOG')) {
-    if (upper.includes('WHERE UPPER(CODE) = $1')) {
-      const code = String(params[0]).toUpperCase().trim();
-      const inCat = memTables.course_catalog.some((c) => c.code.toUpperCase() === code);
+  // --- COURSE CATALOG & CURRICULUMS ---
+  if (upper.startsWith('SELECT') && (upper.includes('FROM COURSE_CATALOG') || upper.includes('SELECT 1 FROM COURSE_CATALOG'))) {
+    const hasPrereqUnion = upper.includes('UNION') && upper.includes('FROM PREREQUISITES');
+    if (upper.includes('SELECT 1 FROM COURSE_CATALOG') && upper.includes('WHERE UPPER(CODE) = $1')) {
+      const code = String(params[0] || '').toUpperCase().trim();
+      const inCat =
+        memTables.course_catalog.some((c) => c.code.toUpperCase() === code) ||
+        (hasPrereqUnion &&
+          memTables.prerequisites.some(
+            (r) =>
+              r.course_code.toUpperCase() === code ||
+              (r.prereq_code || r.prereq_course_code || '').toUpperCase() === code
+          ));
       return { rows: inCat ? [{ '?column?': 1 }] : [], rowCount: inCat ? 1 : 0 };
     }
-    return { rows: memTables.course_catalog, rowCount: memTables.course_catalog.length };
+    if (hasPrereqUnion) {
+      const unionRows = [...memTables.course_catalog];
+      for (const r of memTables.prerequisites) {
+        const c1 = r.course_code;
+        const c2 = r.prereq_code || r.prereq_course_code;
+        if (c1) unionRows.push({ code: c1, name: c1, ects: 5, description: null });
+        if (c2) unionRows.push({ code: c2, name: c2, ects: 5, description: null });
+      }
+      return { rows: unionRows, rowCount: unionRows.length };
+    }
+    if (upper.includes('WHERE UPPER(CODE) = $1') || upper.includes('WHERE CODE = $1')) {
+      const code = String(params[0] || '').toUpperCase().trim();
+      const found = memTables.course_catalog.find((c) => c.code.toUpperCase() === code);
+      return { rows: found ? [found] : [], rowCount: found ? 1 : 0 };
+    }
+    const sorted = [...memTables.course_catalog].sort((a, b) => a.code.localeCompare(b.code));
+    return { rows: sorted, rowCount: sorted.length };
   }
 
   if (upper.startsWith('INSERT INTO COURSE_CATALOG')) {
+    if (!params || params.length === 0) {
+      return { rows: [], rowCount: 0 };
+    }
     const [code, name, ects, description] = params;
+    const cleanCode = String(code || '').toUpperCase().trim();
+    const parsedEcts = ects !== undefined && ects !== null ? Number(ects) : 5;
     const item = {
-      code: code.toUpperCase().trim(),
-      name: name || code,
-      ects: Number(ects) || 5,
-      description: description || null,
+      code: cleanCode,
+      name: name || cleanCode,
+      ects: Number.isFinite(parsedEcts) ? parsedEcts : 5,
+      description: description ?? null,
+      created_at: new Date().toISOString(),
     };
-    const idx = memTables.course_catalog.findIndex((c) => c.code === item.code);
+    const idx = memTables.course_catalog.findIndex((c) => c.code.toUpperCase() === item.code);
     if (idx >= 0) {
+      if (!upper.includes('ON CONFLICT')) {
+        throw Object.assign(
+          new Error('duplicate key value violates unique constraint "course_catalog_pkey"'),
+          { code: '23505' }
+        );
+      }
+      if (upper.includes('DO NOTHING')) {
+        return { rows: [], rowCount: 0 };
+      }
       memTables.course_catalog[idx] = {
         ...memTables.course_catalog[idx],
-        ...item,
+        name: item.name,
+        ects: item.ects,
         description: item.description ?? memTables.course_catalog[idx].description ?? null,
       };
-    } else {
-      memTables.course_catalog.push(item);
+      return { rows: [memTables.course_catalog[idx]], rowCount: 1 };
     }
+    memTables.course_catalog.push(item);
     return { rows: [item], rowCount: 1 };
+  }
+
+  if (upper.startsWith('UPDATE COURSE_CATALOG')) {
+    const [name, ects, description, targetCodeRaw] = params;
+    const targetCode = String(targetCodeRaw || '').toUpperCase().trim();
+    const idx = memTables.course_catalog.findIndex((c) => c.code.toUpperCase() === targetCode);
+    if (idx < 0) {
+      return { rows: [], rowCount: 0 };
+    }
+    const parsedEcts = ects !== undefined && ects !== null ? Number(ects) : memTables.course_catalog[idx].ects;
+    memTables.course_catalog[idx] = {
+      ...memTables.course_catalog[idx],
+      name: name ?? memTables.course_catalog[idx].name,
+      ects: Number.isFinite(parsedEcts) ? parsedEcts : memTables.course_catalog[idx].ects,
+      description: description !== undefined ? description : memTables.course_catalog[idx].description,
+    };
+    return { rows: [memTables.course_catalog[idx]], rowCount: 1 };
+  }
+
+  if (upper.startsWith('DELETE FROM COURSE_CATALOG')) {
+    if (upper.includes('WHERE UPPER(CODE) = $1') || upper.includes('WHERE CODE = $1')) {
+      const code = String(params[0] || '').toUpperCase().trim();
+      const removed = memTables.course_catalog.filter((c) => c.code.toUpperCase() === code);
+      memTables.course_catalog = memTables.course_catalog.filter((c) => c.code.toUpperCase() !== code);
+      return { rows: removed, rowCount: removed.length };
+    }
+    if (upper.includes('ANY')) {
+      const set = new Set((Array.isArray(params[0]) ? params[0] : []).map((c) => String(c).toUpperCase().trim()));
+      const removed = memTables.course_catalog.filter((c) => set.has(c.code.toUpperCase()));
+      memTables.course_catalog = memTables.course_catalog.filter((c) => !set.has(c.code.toUpperCase()));
+      return { rows: removed, rowCount: removed.length };
+    }
+    if (upper.includes('LIKE')) {
+      const rawLike = params[0] || (norm.match(/LIKE\s+'([^']+)'/i)?.[1] ?? '');
+      const prefix = String(rawLike).toUpperCase().replace(/%$/, '');
+      if (prefix) {
+        const removed = memTables.course_catalog.filter((c) => c.code.toUpperCase().startsWith(prefix));
+        memTables.course_catalog = memTables.course_catalog.filter((c) => !c.code.toUpperCase().startsWith(prefix));
+        return { rows: removed, rowCount: removed.length };
+      }
+    }
+    return { rows: [], rowCount: 0 };
   }
 
   if (upper.startsWith('INSERT INTO PROGRAM_CURRICULUMS')) {
@@ -1339,6 +1542,257 @@ function handleMemQuery(sql, params = []) {
     return { rows: [...memTables.group_announcements], rowCount: memTables.group_announcements.length };
   }
 
+  // --- SPRINT 2: STUDENT TRANSCRIPT UPLOADS & ENTRIES (US9 & US10) ---
+  if (upper.startsWith('INSERT INTO STUDENT_TRANSCRIPT_UPLOADS')) {
+    const [username, filename, file_type, rows_count] = params;
+    const row = {
+      id: nextTranscriptUploadId++,
+      username: String(username || ''),
+      filename: String(filename || 'Transcript'),
+      file_type: String(file_type || 'pdf'),
+      rows_count: Number(rows_count) || 0,
+      created_at: new Date().toISOString(),
+    };
+    memTables.student_transcript_uploads.push(row);
+    return { rows: [row], rowCount: 1 };
+  }
+
+  if (upper.startsWith('UPDATE STUDENT_TRANSCRIPT_UPLOADS')) {
+    const rowsCount = Number(params[0]) || 0;
+    const targetId = Number(params[1]);
+    const found = memTables.student_transcript_uploads.find((u) => Number(u.id) === targetId);
+    if (found) found.rows_count = rowsCount;
+    return { rows: found ? [found] : [], rowCount: found ? 1 : 0 };
+  }
+
+  if (upper.startsWith('SELECT') && upper.includes('FROM STUDENT_TRANSCRIPT_UPLOADS')) {
+    if (upper.includes('WHERE ID = $1')) {
+      const targetId = Number(params[0]);
+      const targetUser = params[1] ? String(params[1]).toLowerCase() : null;
+      const found = memTables.student_transcript_uploads.find(
+        (u) => Number(u.id) === targetId && (!targetUser || u.username.toLowerCase() === targetUser)
+      );
+      return { rows: found ? [found] : [], rowCount: found ? 1 : 0 };
+    }
+    if (upper.includes('USERNAME = $1') || upper.includes('LOWER(USERNAME) = LOWER($1)')) {
+      const uLower = String(params[0] || '').toLowerCase();
+      const rows = memTables.student_transcript_uploads
+        .filter((u) => u.username.toLowerCase() === uLower)
+        .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime() || b.id - a.id);
+      return { rows, rowCount: rows.length };
+    }
+    const rows = [...memTables.student_transcript_uploads].sort(
+      (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime() || b.id - a.id
+    );
+    return { rows, rowCount: rows.length };
+  }
+
+  if (upper.startsWith('DELETE FROM STUDENT_TRANSCRIPT_UPLOADS')) {
+    if (upper.includes('WHERE ID = $1')) {
+      const targetId = Number(params[0]);
+      const targetUser = params[1] ? String(params[1]).toLowerCase() : null;
+      const removed = memTables.student_transcript_uploads.filter(
+        (u) => Number(u.id) === targetId && (!targetUser || u.username.toLowerCase() === targetUser)
+      );
+      const removedIds = new Set(removed.map((u) => Number(u.id)));
+      memTables.student_transcript_uploads = memTables.student_transcript_uploads.filter(
+        (u) => !removedIds.has(Number(u.id))
+      );
+      if (removedIds.size > 0) {
+        memTables.student_transcript_entries = memTables.student_transcript_entries.filter(
+          (e) => !removedIds.has(Number(e.upload_id))
+        );
+      }
+      return { rows: removed, rowCount: removed.length };
+    }
+    if (upper.includes('ANY')) {
+      const set = new Set((Array.isArray(params[0]) ? params[0] : []).map((u) => String(u).toLowerCase()));
+      const removed = memTables.student_transcript_uploads.filter((u) => set.has(u.username.toLowerCase()));
+      const removedIds = new Set(removed.map((u) => Number(u.id)));
+      memTables.student_transcript_uploads = memTables.student_transcript_uploads.filter(
+        (u) => !set.has(u.username.toLowerCase())
+      );
+      if (removedIds.size > 0) {
+        memTables.student_transcript_entries = memTables.student_transcript_entries.filter(
+          (e) => !removedIds.has(Number(e.upload_id))
+        );
+      }
+      return { rows: removed, rowCount: removed.length };
+    }
+    if (upper.includes('LIKE')) {
+      const rawLike = params[0] || (norm.match(/LIKE\s+'([^']+)'/i)?.[1] ?? '');
+      const prefix = String(rawLike).toLowerCase().replace(/%$/, '');
+      if (prefix) {
+        const removed = memTables.student_transcript_uploads.filter((u) => u.username.toLowerCase().startsWith(prefix));
+        const removedIds = new Set(removed.map((u) => Number(u.id)));
+        memTables.student_transcript_uploads = memTables.student_transcript_uploads.filter(
+          (u) => !u.username.toLowerCase().startsWith(prefix)
+        );
+        memTables.student_transcript_entries = memTables.student_transcript_entries.filter(
+          (e) => !removedIds.has(Number(e.upload_id)) && !e.username.toLowerCase().startsWith(prefix)
+        );
+        return { rows: removed, rowCount: removed.length };
+      }
+    }
+    if (params[0]) {
+      const uLower = String(params[0]).toLowerCase();
+      const removed = memTables.student_transcript_uploads.filter((u) => u.username.toLowerCase() === uLower);
+      const removedIds = new Set(removed.map((u) => Number(u.id)));
+      memTables.student_transcript_uploads = memTables.student_transcript_uploads.filter(
+        (u) => u.username.toLowerCase() !== uLower
+      );
+      memTables.student_transcript_entries = memTables.student_transcript_entries.filter(
+        (e) => !removedIds.has(Number(e.upload_id))
+      );
+      return { rows: removed, rowCount: removed.length };
+    }
+    return { rows: [], rowCount: 0 };
+  }
+
+  if (upper.startsWith('INSERT INTO STUDENT_TRANSCRIPT_ENTRIES')) {
+    const [username, course_code, course_name, ectsRaw, grade, semesterRaw, source, uploadIdRaw] = params;
+    const cleanUser = String(username || '').trim();
+    const cleanCode = String(course_code || '').toUpperCase().trim();
+    const cleanName = String(course_name || cleanCode).trim();
+    const parsedEcts = ectsRaw !== undefined && ectsRaw !== null ? Number(ectsRaw) : 5;
+    const ects = Number.isFinite(parsedEcts) ? parsedEcts : 5;
+    const cleanGrade = String(grade || '').toUpperCase().trim();
+    const semester = Number(semesterRaw) || 1;
+    const cleanSource = String(source || 'manual').trim();
+    const upload_id = uploadIdRaw !== undefined && uploadIdRaw !== null ? Number(uploadIdRaw) : null;
+    const nowIso = new Date().toISOString();
+
+    const existingIdx = memTables.student_transcript_entries.findIndex(
+      (e) =>
+        e.username.toLowerCase() === cleanUser.toLowerCase() &&
+        e.course_code.toUpperCase() === cleanCode &&
+        Number(e.semester) === semester
+    );
+
+    if (existingIdx >= 0) {
+      if (!upper.includes('ON CONFLICT')) {
+        throw Object.assign(
+          new Error('duplicate key value violates unique constraint "student_transcript_entries_username_course_code_semester_key"'),
+          { code: '23505' }
+        );
+      }
+      if (upper.includes('DO NOTHING')) {
+        return { rows: [], rowCount: 0 };
+      }
+      memTables.student_transcript_entries[existingIdx] = {
+        ...memTables.student_transcript_entries[existingIdx],
+        course_code: cleanCode,
+        course_name: cleanName,
+        ects,
+        grade: cleanGrade,
+        source: cleanSource,
+        upload_id,
+        updated_at: nowIso,
+      };
+      return { rows: [memTables.student_transcript_entries[existingIdx]], rowCount: 1 };
+    }
+
+    const entry = {
+      id: nextTranscriptEntryId++,
+      username: cleanUser,
+      course_code: cleanCode,
+      course_name: cleanName,
+      ects,
+      grade: cleanGrade,
+      semester,
+      source: cleanSource,
+      upload_id,
+      created_at: nowIso,
+      updated_at: nowIso,
+    };
+    memTables.student_transcript_entries.push(entry);
+    return { rows: [entry], rowCount: 1 };
+  }
+
+  if (upper.startsWith('SELECT') && upper.includes('FROM STUDENT_TRANSCRIPT_ENTRIES')) {
+    if (upper.includes('ANY')) {
+      const set = new Set((Array.isArray(params[0]) ? params[0] : []).map((u) => String(u).toLowerCase()));
+      const rows = memTables.student_transcript_entries
+        .filter((e) => set.has(e.username.toLowerCase()))
+        .sort((a, b) => Number(a.semester) - Number(b.semester) || a.course_code.localeCompare(b.course_code) || a.id - b.id);
+      return { rows, rowCount: rows.length };
+    }
+    if (upper.includes('WHERE ID = $1')) {
+      const targetId = Number(params[0]);
+      const targetUser = params[1] ? String(params[1]).toLowerCase() : null;
+      const found = memTables.student_transcript_entries.find(
+        (e) => Number(e.id) === targetId && (!targetUser || e.username.toLowerCase() === targetUser)
+      );
+      return { rows: found ? [found] : [], rowCount: found ? 1 : 0 };
+    }
+    if (upper.includes('USERNAME = $1') || upper.includes('LOWER(USERNAME) = LOWER($1)')) {
+      const uLower = String(params[0] || '').toLowerCase();
+      const rows = memTables.student_transcript_entries
+        .filter((e) => e.username.toLowerCase() === uLower)
+        .sort((a, b) => Number(a.semester) - Number(b.semester) || a.course_code.localeCompare(b.course_code) || a.id - b.id);
+      return { rows, rowCount: rows.length };
+    }
+    const rows = [...memTables.student_transcript_entries].sort(
+      (a, b) => Number(a.semester) - Number(b.semester) || a.id - b.id
+    );
+    return { rows, rowCount: rows.length };
+  }
+
+  if (upper.startsWith('DELETE FROM STUDENT_TRANSCRIPT_ENTRIES')) {
+    if (upper.includes('WHERE ID = $1')) {
+      const targetId = Number(params[0]);
+      const targetUser = params[1] ? String(params[1]).toLowerCase() : null;
+      const removed = memTables.student_transcript_entries.filter(
+        (e) => Number(e.id) === targetId && (!targetUser || e.username.toLowerCase() === targetUser)
+      );
+      const removedIds = new Set(removed.map((e) => Number(e.id)));
+      memTables.student_transcript_entries = memTables.student_transcript_entries.filter(
+        (e) => !removedIds.has(Number(e.id))
+      );
+      return { rows: removed, rowCount: removed.length };
+    }
+    if (upper.includes('UPLOAD_ID = $1')) {
+      const targetUploadId = Number(params[0]);
+      const targetUser = params[1] ? String(params[1]).toLowerCase() : null;
+      const removed = memTables.student_transcript_entries.filter(
+        (e) => Number(e.upload_id) === targetUploadId && (!targetUser || e.username.toLowerCase() === targetUser)
+      );
+      const removedIds = new Set(removed.map((e) => Number(e.id)));
+      memTables.student_transcript_entries = memTables.student_transcript_entries.filter(
+        (e) => !removedIds.has(Number(e.id))
+      );
+      return { rows: removed, rowCount: removed.length };
+    }
+    if (upper.includes('ANY')) {
+      const set = new Set((Array.isArray(params[0]) ? params[0] : []).map((u) => String(u).toLowerCase()));
+      const removed = memTables.student_transcript_entries.filter((e) => set.has(e.username.toLowerCase()));
+      memTables.student_transcript_entries = memTables.student_transcript_entries.filter(
+        (e) => !set.has(e.username.toLowerCase())
+      );
+      return { rows: removed, rowCount: removed.length };
+    }
+    if (upper.includes('LIKE')) {
+      const rawLike = params[0] || (norm.match(/LIKE\s+'([^']+)'/i)?.[1] ?? '');
+      const prefix = String(rawLike).toLowerCase().replace(/%$/, '');
+      if (prefix) {
+        const removed = memTables.student_transcript_entries.filter((e) => e.username.toLowerCase().startsWith(prefix));
+        memTables.student_transcript_entries = memTables.student_transcript_entries.filter(
+          (e) => !e.username.toLowerCase().startsWith(prefix)
+        );
+        return { rows: removed, rowCount: removed.length };
+      }
+    }
+    if (params[0]) {
+      const uLower = String(params[0]).toLowerCase();
+      const removed = memTables.student_transcript_entries.filter((e) => e.username.toLowerCase() === uLower);
+      memTables.student_transcript_entries = memTables.student_transcript_entries.filter(
+        (e) => e.username.toLowerCase() !== uLower
+      );
+      return { rows: removed, rowCount: removed.length };
+    }
+    return { rows: [], rowCount: 0 };
+  }
+
   // --- GENERAL DELETE ---
   if (upper.includes('DELETE FROM STUDENT_GROUPS WHERE NAME LIKE')) {
     memTables.student_groups = memTables.student_groups.filter((g) => !g.name.toUpperCase().startsWith('TEST-'));
@@ -1723,6 +2177,58 @@ export async function initDb() {
           ('HIST 101', 'History of Kazakhstan', 5, 'Covers key historical periods, cultural heritage, and statehood development of Kazakhstan.')
         ON CONFLICT (code) DO UPDATE SET
           description = COALESCE(course_catalog.description, EXCLUDED.description);
+
+        CREATE TABLE IF NOT EXISTS student_transcript_uploads (
+          id SERIAL PRIMARY KEY,
+          username VARCHAR(255) NOT NULL,
+          filename VARCHAR(255) NOT NULL,
+          file_type VARCHAR(32) NOT NULL DEFAULT 'pdf',
+          rows_count INT NOT NULL DEFAULT 0,
+          created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+        );
+        CREATE INDEX IF NOT EXISTS idx_transcript_uploads_user ON student_transcript_uploads(username, created_at DESC);
+
+        CREATE TABLE IF NOT EXISTS student_transcript_entries (
+          id SERIAL PRIMARY KEY,
+          username VARCHAR(255) NOT NULL,
+          course_code VARCHAR(50) NOT NULL,
+          course_name VARCHAR(255) NOT NULL,
+          ects NUMERIC(4,1) NOT NULL DEFAULT 5,
+          grade VARCHAR(8) NOT NULL,
+          semester INT NOT NULL DEFAULT 1,
+          source VARCHAR(20) NOT NULL DEFAULT 'manual',
+          upload_id INT REFERENCES student_transcript_uploads(id) ON DELETE CASCADE,
+          created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+          updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+          UNIQUE(username, course_code, semester)
+        );
+        CREATE INDEX IF NOT EXISTS idx_transcript_entries_user ON student_transcript_entries(username, semester ASC);
+
+        INSERT INTO prerequisites (course_code, prereq_code, min_grade, type)
+        SELECT v.course_code, v.prereq_code, v.min_grade, v.type
+        FROM (VALUES
+          ('CSS 108', 'CSS 105', 'D', 'prerequisite'),
+          ('CSS 215', 'CSS 108', 'D', 'prerequisite'),
+          ('CSS 216', 'CSS 108', 'D', 'prerequisite'),
+          ('INF 318', 'CSS 108', 'D', 'prerequisite'),
+          ('INF 376', 'CSS 215', 'D', 'prerequisite'),
+          ('MAT 138', 'MAT 137', 'D', 'prerequisite'),
+          ('MDE 292', 'MDE 291', 'D', 'prerequisite'),
+          ('MDE 293', 'MDE 292', 'D', 'prerequisite'),
+          ('MDE 294', 'MDE 293', 'D', 'prerequisite'),
+          ('CS 201', 'CS 101', 'C', 'prerequisite'),
+          ('MATH 201', 'MATH 101', 'D', 'prerequisite'),
+          ('CS 301', 'CS 201', 'C', 'prerequisite')
+        ) AS v(course_code, prereq_code, min_grade, type)
+        WHERE NOT EXISTS (
+          SELECT 1 FROM prerequisites
+          WHERE course_code IN ('CSS 108', 'CSS 215', 'CS 201', 'MATH 201', 'CS 301')
+          LIMIT 1
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM audit_logs WHERE action = 'PREREQUISITE_DELETED' LIMIT 1
+        )
+        ON CONFLICT (course_code, prereq_code) DO NOTHING;
       `);
       console.log('Database initialized with sessions, caching & AI assistant tables.');
     } catch (err) {

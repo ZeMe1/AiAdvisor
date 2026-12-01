@@ -16,6 +16,10 @@ export const AUDIT_ACTIONS = Object.freeze({
   CURRICULUM_IMPORTED: 'CURRICULUM_IMPORTED',
   CURRICULUM_PUBLISH_CHANGED: 'CURRICULUM_PUBLISH_CHANGED',
   CURRICULUM_DELETED: 'CURRICULUM_DELETED',
+  COURSE_CREATED: 'COURSE_CREATED',
+  COURSE_UPDATED: 'COURSE_UPDATED',
+  PREREQUISITE_SAVED: 'PREREQUISITE_SAVED',
+  PREREQUISITE_DELETED: 'PREREQUISITE_DELETED',
   RECOMMENDATION_CONFIG_UPDATED: 'RECOMMENDATION_CONFIG_UPDATED',
   RECOMMENDATION_CONFIG_RESET: 'RECOMMENDATION_CONFIG_RESET',
   GUARDRAIL_CONFIG_UPDATED: 'GUARDRAIL_CONFIG_UPDATED',
@@ -34,7 +38,13 @@ export function classifyAuditAction(action = '') {
   if (upper.startsWith('UNAUTHORIZED_')) return 'security';
   if (upper.startsWith('USER_')) return 'user';
   if (upper.startsWith('GROUP_')) return 'group';
-  if (upper.startsWith('CURRICULUM_')) return 'curriculum';
+  if (
+    upper.startsWith('CURRICULUM_') ||
+    upper.startsWith('COURSE_') ||
+    upper.startsWith('PREREQUISITE_')
+  ) {
+    return 'curriculum';
+  }
   if (upper.includes('CONFIG_') || upper.startsWith('ASSISTANT_LOG_')) return 'ai_policy';
   if (upper.includes('RETENTION') || upper.includes('CLEANUP')) return 'maintenance';
   return 'system';

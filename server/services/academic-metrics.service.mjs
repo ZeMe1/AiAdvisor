@@ -1,6 +1,8 @@
 import { pool } from '../db.mjs';
 import { groupRepository } from '../repositories/group.repository.mjs';
 import { cacheRepository } from '../repositories/cache.repository.mjs';
+import { transcriptRepository } from '../repositories/transcript.repository.mjs';
+import { mergeTranscriptEntriesIntoCurriculum } from './transcript.service.mjs';
 import { GRADE_POINTS } from './prerequisite.service.mjs';
 import { normalizeCourseCode } from './rag.service.mjs';
 import { HttpError } from '../errors/http-error.mjs';
@@ -61,7 +63,7 @@ export class AcademicMetricsService {
       };
     }
 
-    const [cacheRes, plansRes] = await Promise.all([
+    const [cacheRes, plansRes, transcriptRows] = await Promise.all([
       pool
         .query(
           `SELECT username, term, track, approved_courses, cached_at
@@ -78,6 +80,7 @@ export class AcademicMetricsService {
           [cleanUsers]
         )
         .catch(() => ({ rows: [] })),
+      transcriptRepository.listEntriesForUsers(cleanUsers).catch(() => []),
     ]);
 
     const studentCacheByUser = new Map();
@@ -95,12 +98,24 @@ export class AcademicMetricsService {
       plansByUser.get(key).push(plan);
     }
 
+    const transcriptByUser = new Map();
+    for (const entry of transcriptRows || []) {
+      if (!entry?.username) continue;
+      const key = String(entry.username).trim().toLowerCase();
+      if (!transcriptByUser.has(key)) transcriptByUser.set(key, []);
+      transcriptByUser.get(key).push(entry);
+    }
+
     const curriculumByUser = new Map();
     await Promise.all(
       cleanUsers.map(async (u) => {
         const uLower = u.toLowerCase();
         const sCache = studentCacheByUser.get(uLower) || null;
-        const curr = await this.resolveStudentCurriculum(u, sCache);
+        let curr = await this.resolveStudentCurriculum(u, sCache);
+        const userTranscript = transcriptByUser.get(uLower) || [];
+        if (userTranscript.length > 0) {
+          curr = mergeTranscriptEntriesIntoCurriculum(userTranscript, curr);
+        }
         if (curr) {
           curriculumByUser.set(uLower, curr);
         }

@@ -6,6 +6,7 @@ import { recommendationConfigRepository } from '../repositories/recommendation-c
 import { curriculumRepository } from '../repositories/curriculum.repository.mjs';
 import { planRepository } from '../repositories/plan.repository.mjs';
 import { cacheRepository } from '../repositories/cache.repository.mjs';
+import { transcriptService } from './transcript.service.mjs';
 import { calculateStudentSemesters } from './semester.utils.mjs';
 import { HttpError } from '../errors/http-error.mjs';
 
@@ -19,7 +20,9 @@ export class PlanService {
 
     // Parallel fetch of curriculum, configuration, feedback, prerequisite rules, and student data
     const [sduCurriculum, config, assignedList, userFeedback, prereqRules, studentData] = await Promise.all([
-      scheduleService.getCurriculum(client),
+      transcriptService.resolveCurriculumWithTranscript(client, username, {
+        includeCatalogScaffold: true,
+      }),
       recommendationConfigRepository.getActiveConfig().catch(() => null),
       username ? curriculumRepository.listAssignedCurriculumsForUser(username).catch(() => []) : [],
       username ? recommendationRepository.getUserFeedback(username).catch(() => ({})) : {},
@@ -31,7 +34,10 @@ export class PlanService {
     if (username && assignedList && assignedList.length > 0) {
       const activeCustom = assignedList.find((c) => c.is_active) || assignedList[0];
       if (activeCustom?.curriculum) {
-        activeCurriculum = activeCustom.curriculum;
+        activeCurriculum = await transcriptService.mergeTranscriptIntoCurriculum(
+          username,
+          activeCustom.curriculum
+        );
       }
     }
 

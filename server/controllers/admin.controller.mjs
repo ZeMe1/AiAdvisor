@@ -8,6 +8,8 @@ import { auditService, AUDIT_ACTIONS, extractRequestIp } from '../services/audit
 import { analyticsService } from '../services/analytics.service.mjs';
 import { reportsService } from '../services/reports.service.mjs';
 import { systemHealthService } from '../services/system-health.service.mjs';
+import { courseCatalogService } from '../services/course-catalog.service.mjs';
+import { prerequisiteService } from '../services/prerequisite.service.mjs';
 
 export class AdminController {
   async listUsers(req, res) {
@@ -363,6 +365,75 @@ export class AdminController {
       ipAddress,
     });
     res.json(result);
+  }
+
+  // --- Sprint 2: Course Catalog & Prerequisite DAG Management (US6 & US7) ---
+  async listCourses(req, res) {
+    const data = await courseCatalogService.listCourses({
+      search: req.query?.search || '',
+    });
+    res.json(data);
+  }
+
+  async createCourse(req, res) {
+    const actorUsername = req.client?.localUsername || req.session?.username || 'Administrator';
+    const actorRole = req.client?.localRole || req.session?.role || 'Administrator';
+    const ipAddress = extractRequestIp(req);
+    const created = await courseCatalogService.createCourse(req.body, {
+      actorUsername,
+      actorRole,
+      ipAddress,
+    });
+    res.status(201).json(created);
+  }
+
+  async updateCourse(req, res) {
+    const actorUsername = req.client?.localUsername || req.session?.username || 'Administrator';
+    const actorRole = req.client?.localRole || req.session?.role || 'Administrator';
+    const ipAddress = extractRequestIp(req);
+    const updated = await courseCatalogService.updateCourse(req.params.code, req.body, {
+      actorUsername,
+      actorRole,
+      ipAddress,
+    });
+    res.json(updated);
+  }
+
+  async getPrerequisites(req, res) {
+    const data = await prerequisiteService.getPrerequisiteGraph({
+      search: req.query?.search || '',
+    });
+    res.json(data);
+  }
+
+  async addPrerequisite(req, res) {
+    const actorUsername = req.client?.localUsername || req.session?.username || 'Administrator';
+    const actorRole = req.client?.localRole || req.session?.role || 'Administrator';
+    const ipAddress = extractRequestIp(req);
+    const saved = await prerequisiteService.addPrerequisiteLink(req.body, {
+      actorUsername,
+      actorRole,
+      ipAddress,
+    });
+    res.status(201).json(saved);
+  }
+
+  async removePrerequisite(req, res) {
+    const actorUsername = req.client?.localUsername || req.session?.username || 'Administrator';
+    const actorRole = req.client?.localRole || req.session?.role || 'Administrator';
+    const ipAddress = extractRequestIp(req);
+    const removed = await prerequisiteService.removePrerequisiteLink(
+      {
+        courseCode: req.query?.courseCode,
+        prereqCode: req.query?.prereqCode,
+      },
+      {
+        actorUsername,
+        actorRole,
+        ipAddress,
+      }
+    );
+    res.json(removed);
   }
 }
 

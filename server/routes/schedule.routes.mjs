@@ -1,8 +1,14 @@
 import { Router } from 'express';
 import { scheduleController } from '../controllers/schedule.controller.mjs';
 import { requireAuth } from '../middlewares/auth.middleware.mjs';
-import { validateQuery, validateBody } from '../middlewares/validate.mjs';
+import { validateQuery, validateBody, validateParams } from '../middlewares/validate.mjs';
 import { sectionsQuerySchema, searchQuerySchema, electivesBodySchema, simulationBodySchema } from '../schemas/schedule.schema.mjs';
+import {
+  parseTranscriptFileSchema,
+  confirmTranscriptSchema,
+  manualTranscriptEntrySchema,
+  transcriptIdParamSchema,
+} from '../schemas/sprint2.schema.mjs';
 import { asyncHandler } from '../middlewares/error.middleware.mjs';
 
 const router = Router();
@@ -23,5 +29,37 @@ router.get('/plan', asyncHandler((req, res) => scheduleController.getSavedPlan(r
 router.get('/sections', validateQuery(sectionsQuerySchema), asyncHandler((req, res) => scheduleController.getSections(req, res)));
 router.get('/search', validateQuery(searchQuerySchema), asyncHandler((req, res) => scheduleController.search(req, res)));
 router.post('/electives', validateBody(electivesBodySchema), asyncHandler((req, res) => scheduleController.getElectives(req, res)));
+
+// Academic Progress & Transcript Management (US9 & US10)
+router.get('/progress', asyncHandler((req, res) => scheduleController.getProgress(req, res)));
+router.get(
+  '/transcript/catalog-options',
+  asyncHandler((req, res) => scheduleController.getTranscriptCatalogOptions(req, res))
+);
+router.post(
+  '/transcript/parse',
+  validateBody(parseTranscriptFileSchema),
+  asyncHandler((req, res) => scheduleController.parseTranscript(req, res))
+);
+router.post(
+  '/transcript/confirm',
+  validateBody(confirmTranscriptSchema),
+  asyncHandler((req, res) => scheduleController.confirmTranscript(req, res))
+);
+router.post(
+  '/transcript/manual',
+  validateBody(manualTranscriptEntrySchema),
+  asyncHandler((req, res) => scheduleController.addManualTranscriptEntry(req, res))
+);
+router.delete(
+  '/transcript/entries/:id',
+  validateParams(transcriptIdParamSchema),
+  asyncHandler((req, res) => scheduleController.deleteTranscriptEntry(req, res))
+);
+router.delete(
+  '/transcript/uploads/:id',
+  validateParams(transcriptIdParamSchema),
+  asyncHandler((req, res) => scheduleController.deleteTranscriptUpload(req, res))
+);
 
 export default router;

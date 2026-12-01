@@ -1,6 +1,7 @@
 import { pool } from '../db.mjs';
+import { normalizeCatalogCourseCode } from '../services/course-catalog.service.mjs';
 
-// Default academic catalog prerequisites (built-in knowledge base & fallbacks)
+// Default academic catalog prerequisites (built-in knowledge base & fallbacks before DB seed)
 export const DEFAULT_PREREQUISITES = [
   // Computer Science core links
   { course_code: 'CSS 108', prereq_course_code: 'CSS 105', min_grade: 'D', type: 'prerequisite' },
@@ -24,7 +25,29 @@ let prereqCache = null;
 let prereqCacheExpiry = 0;
 const PREREQ_CACHE_TTL_MS = 60000; // 60s
 
+function normalizeRuleRow(row) {
+  if (!row) return null;
+  const courseCode = normalizeCatalogCourseCode(row.course_code || row.courseCode);
+  const prereqCode = normalizeCatalogCourseCode(
+    row.prereq_course_code || row.prereq_code || row.prereqCourseCode || row.prereqCode
+  );
+  if (!courseCode || !prereqCode) return null;
+  return {
+    id: row.id != null ? Number(row.id) : null,
+    course_code: courseCode,
+    prereq_code: prereqCode,
+    prereq_course_code: prereqCode,
+    min_grade: String(row.min_grade || row.minGrade || 'D').toUpperCase().trim(),
+    type: String(row.type || 'prerequisite').toLowerCase().trim(),
+    created_at: row.created_at ? new Date(row.created_at).toISOString() : null,
+  };
+}
+
 export class PrerequisiteRepository {
+  constructor() {
+    this._hasMutated = false;
+  }
+
   async getAllPrerequisites() {
     if (prereqCache && Date.now() < prereqCacheExpiry) {
       return prereqCache;
@@ -33,28 +56,38 @@ export class PrerequisiteRepository {
       let dbRules = [];
       try {
         const res = await pool.query(
-          'SELECT course_code, prereq_code AS prereq_course_code, min_grade, type FROM prerequisites'
+          `SELECT id, course_code, prereq_code AS prereq_course_code, min_grade, type, created_at
+           FROM prerequisites
+           ORDER BY course_code ASC, prereq_code ASC`
         );
-        dbRules = res.rows;
+        dbRules = res.rows || [];
       } catch {
         const res = await pool.query(
-          'SELECT course_code, prereq_course_code, min_grade, type FROM prerequisites'
+          `SELECT course_code, prereq_course_code, min_grade, type
+           FROM prerequisites`
         );
-        dbRules = res.rows;
+        dbRules = res.rows || [];
       }
-      const map = new Map();
-      for (const r of DEFAULT_PREREQUISITES) {
-        map.set(`${r.course_code.toUpperCase()}:${r.prereq_course_code.toUpperCase()}`, r);
+
+      if (dbRules.length > 0 || this._hasMutated) {
+        const dedup = new Map();
+        for (const raw of dbRules) {
+          const norm = normalizeRuleRow(raw);
+          if (!norm) continue;
+          dedup.set(`${norm.course_code}:${norm.prereq_course_code}`, norm);
+        }
+        prereqCache = Array.from(dedup.values());
+        prereqCacheExpiry = Date.now() + PREREQ_CACHE_TTL_MS;
+        return prereqCache;
       }
-      for (const r of dbRules) {
-        if (!r.course_code || !r.prereq_course_code) continue;
-        map.set(`${r.course_code.toUpperCase()}:${r.prereq_course_code.toUpperCase()}`, r);
-      }
-      prereqCache = Array.from(map.values());
+
+      // Fallback only if DB table has never been seeded yet
+      const fallback = DEFAULT_PREREQUISITES.map(normalizeRuleRow).filter(Boolean);
+      prereqCache = fallback;
       prereqCacheExpiry = Date.now() + PREREQ_CACHE_TTL_MS;
       return prereqCache;
     } catch {
-      return DEFAULT_PREREQUISITES;
+      return DEFAULT_PREREQUISITES.map(normalizeRuleRow).filter(Boolean);
     }
   }
 
@@ -65,17 +98,18 @@ export class PrerequisiteRepository {
 
   async getPrerequisitesForCourse(courseCode) {
     const all = await this.getAllPrerequisites();
-    const target = courseCode.toUpperCase().trim();
-    return all.filter((r) => r.course_code.toUpperCase().trim() === target);
+    const target = normalizeCatalogCourseCode(courseCode);
+    return all.filter((r) => r.course_code === target);
   }
 
   async addPrerequisite(courseCode, prereqCourseCode, minGrade = 'D', type = 'prerequisite') {
-    const params = [
-      courseCode.toUpperCase().trim(),
-      prereqCourseCode.toUpperCase().trim(),
-      minGrade.toUpperCase().trim(),
-      type.toLowerCase().trim(),
-    ];
+    const cleanCourse = normalizeCatalogCourseCode(courseCode);
+    const cleanPrereq = normalizeCatalogCourseCode(prereqCourseCode);
+    const cleanGrade = String(minGrade || 'D').toUpperCase().trim();
+    const cleanType = String(type || 'prerequisite').toLowerCase().trim();
+    const params = [cleanCourse, cleanPrereq, cleanGrade, cleanType];
+
+    this._hasMutated = true;
     try {
       const res = await pool.query(
         `INSERT INTO prerequisites (course_code, prereq_code, min_grade, type)
@@ -86,7 +120,7 @@ export class PrerequisiteRepository {
         params
       );
       this.clearCache();
-      return res.rows[0];
+      return normalizeRuleRow(res.rows[0]);
     } catch {
       const res = await pool.query(
         `INSERT INTO prerequisites (course_code, prereq_course_code, min_grade, type)
@@ -97,7 +131,34 @@ export class PrerequisiteRepository {
         params
       );
       this.clearCache();
-      return res.rows[0];
+      return normalizeRuleRow(res.rows[0]);
+    }
+  }
+
+  async removePrerequisite(courseCode, prereqCourseCode) {
+    const cleanCourse = normalizeCatalogCourseCode(courseCode);
+    const cleanPrereq = normalizeCatalogCourseCode(prereqCourseCode);
+    if (!cleanCourse || !cleanPrereq) return null;
+
+    this._hasMutated = true;
+    try {
+      const res = await pool.query(
+        `DELETE FROM prerequisites
+         WHERE UPPER(course_code) = $1 AND UPPER(prereq_code) = $2
+         RETURNING id, course_code, prereq_code AS prereq_course_code, min_grade, type, created_at`,
+        [cleanCourse, cleanPrereq]
+      );
+      this.clearCache();
+      return res.rows?.[0] ? normalizeRuleRow(res.rows[0]) : null;
+    } catch {
+      const res = await pool.query(
+        `DELETE FROM prerequisites
+         WHERE UPPER(course_code) = $1 AND UPPER(prereq_course_code) = $2
+         RETURNING *`,
+        [cleanCourse, cleanPrereq]
+      );
+      this.clearCache();
+      return res.rows?.[0] ? normalizeRuleRow(res.rows[0]) : null;
     }
   }
 }

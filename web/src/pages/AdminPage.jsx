@@ -8,6 +8,7 @@ import EnglishDatePicker from '../shared/ui/EnglishDatePicker.jsx';
 import { clearRecommendationsCache } from './RecommendationsPage.jsx';
 import AdminAnalyticsTab from '../components/AdminAnalyticsTab.jsx';
 import AdminReportsAuditTab from '../components/AdminReportsAuditTab.jsx';
+import AdminCoursesPrereqsTab from '../components/AdminCoursesPrereqsTab.jsx';
 
 export default function AdminPage() {
   const navigate = useNavigate();
@@ -975,6 +976,12 @@ export default function AdminPage() {
               onClick={() => setActiveTab('curriculums')}
             >
               Curriculums
+            </button>
+            <button
+              className={activeTab === 'courses' ? 'btn btn-primary' : 'btn'}
+              onClick={() => setActiveTab('courses')}
+            >
+              Courses & Prerequisites
             </button>
             <button
               className={activeTab === 'recommendations' ? 'btn btn-primary' : 'btn'}
@@ -2336,6 +2343,9 @@ export default function AdminPage() {
             </div>
           </div>
         )}
+
+        {/* ================= TAB: COURSES & PREREQUISITES (US6 & US7) ================= */}
+        {activeTab === 'courses' && <AdminCoursesPrereqsTab />}
 
         {/* ================= TAB 7: PLATFORM ANALYTICS (US31) ================= */}
         {activeTab === 'analytics' && (

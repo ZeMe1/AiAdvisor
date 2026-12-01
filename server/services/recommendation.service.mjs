@@ -7,6 +7,7 @@ import { recommendationConfigRepository } from '../repositories/recommendation-c
 import { groupRepository } from '../repositories/group.repository.mjs';
 import { curriculumRepository } from '../repositories/curriculum.repository.mjs';
 import { cacheRepository } from '../repositories/cache.repository.mjs';
+import { transcriptService } from './transcript.service.mjs';
 import { calculateStudentSemesters } from './semester.utils.mjs';
 import { HttpError } from '../errors/http-error.mjs';
 
@@ -67,7 +68,9 @@ export class RecommendationService {
       prereqRules,
       studentData,
     ] = await Promise.all([
-      scheduleService.getCurriculum(client),
+      transcriptService.resolveCurriculumWithTranscript(client, username, {
+        includeCatalogScaffold: true,
+      }),
       recommendationConfigRepository.getActiveConfig(),
       username ? groupRepository.getStudentGroupAndAdvisor(username).catch(() => null) : null,
       username ? curriculumRepository.listAssignedCurriculumsForUser(username).catch(() => []) : [],
@@ -77,13 +80,15 @@ export class RecommendationService {
     ]);
 
     // Check if student has assigned curriculum or uses SDU
-    const studentCompleted = sduCurriculum?.semesters?.flatMap((s) => s.courses) || [];
     let activeCurriculum = sduCurriculum;
 
     if (username && assignedList && assignedList.length > 0) {
       const activeCustom = assignedList.find((c) => c.is_active) || assignedList[0];
       if (activeCustom?.curriculum) {
-        activeCurriculum = activeCustom.curriculum;
+        activeCurriculum = await transcriptService.mergeTranscriptIntoCurriculum(
+          username,
+          activeCustom.curriculum
+        );
       }
     }
 
@@ -169,7 +174,11 @@ export class RecommendationService {
       const code = c.code ? c.code.toUpperCase().trim() : '';
       if (!code) continue;
 
-      const ects = Number(c.ects) || 5;
+      const parsedEcts =
+        c.ects !== undefined && c.ects !== null && String(c.ects).trim() !== ''
+          ? Number(c.ects)
+          : 5;
+      const ects = Number.isFinite(parsedEcts) && parsedEcts >= 0 ? parsedEcts : 5;
       const grade = c.grade ? c.grade.toUpperCase().trim() : null;
       const isTakenNow = c.status === 'taken' || grade === 'IP';
       const isPassed = !isTakenNow && (c.status === 'passed' || (grade && !['F', 'FX', 'I', 'NA', 'IP'].includes(grade)));
@@ -186,13 +195,17 @@ export class RecommendationService {
         if (!isGenericName(code, normName)) passedNames.add(normName);
         if (!alreadyCounted) {
           completedCredits += ects;
-          if (grade && GRADE_POINTS[grade] !== undefined) {
+          if (grade && GRADE_POINTS[grade] !== undefined && ects > 0 && !['I', 'NA', 'P', 'IP'].includes(grade)) {
             totalQualityPoints += GRADE_POINTS[grade] * ects;
             totalGpaEcts += ects;
           }
         }
       } else if (isFailed) {
         failedSet.add(code);
+        if (!passedSet.has(code) && grade && GRADE_POINTS[grade] !== undefined && ects > 0) {
+          totalQualityPoints += GRADE_POINTS[grade] * ects;
+          totalGpaEcts += ects;
+        }
       }
     }
 

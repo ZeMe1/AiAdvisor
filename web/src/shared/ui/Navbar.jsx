@@ -101,6 +101,17 @@ export default function Navbar() {
 
       <div className="topbar-actions" style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
         <button
+          className={
+            location.pathname.startsWith('/progress') || location.pathname.startsWith('/transcript')
+              ? 'btn'
+              : 'btn btn-ghost'
+          }
+          onClick={() => navigate('/progress')}
+        >
+          My Progress
+        </button>
+
+        <button
           className="btn btn-ghost"
           onClick={() => navigate('/recommendations')}
         >

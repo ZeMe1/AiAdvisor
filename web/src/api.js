@@ -161,4 +161,30 @@ export const api = {
   adminGetSystemOverview: () => j('/api/admin/system/overview'),
   adminRunRetentionCleanup: () =>
     j('/api/admin/system/retention-cleanup', { method: 'POST' }),
+  // Sprint 2: Course Catalog, Prerequisite DAG, Transcript & Academic Progress (US6, US7, US9, US10)
+  adminGetCourses: (search = '') =>
+    j(`/api/admin/courses${search ? `?search=${encodeURIComponent(search)}` : ''}`),
+  adminCreateCourse: (body) => j('/api/admin/courses', post(body)),
+  adminUpdateCourse: (code, body) =>
+    j(`/api/admin/courses/${encodeURIComponent(code)}`, {
+      method: 'PUT',
+      body: JSON.stringify(body),
+    }),
+  adminGetPrerequisites: (search = '') =>
+    j(`/api/admin/prerequisites${search ? `?search=${encodeURIComponent(search)}` : ''}`),
+  adminAddPrerequisite: (body) => j('/api/admin/prerequisites', post(body)),
+  adminDeletePrerequisite: (courseCode, prereqCode) => {
+    const qs = new URLSearchParams({ courseCode, prereqCode }).toString();
+    return j(`/api/admin/prerequisites?${qs}`, { method: 'DELETE' });
+  },
+  progress: () => j('/api/progress'),
+  transcriptCatalogOptions: () => j('/api/transcript/catalog-options'),
+  parseTranscript: (filename, fileBase64) =>
+    j('/api/transcript/parse', post({ filename, fileBase64 })),
+  confirmTranscript: (body) => j('/api/transcript/confirm', post(body)),
+  addManualTranscriptEntry: (body) => j('/api/transcript/manual', post(body)),
+  deleteTranscriptEntry: (id) =>
+    j(`/api/transcript/entries/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  deleteTranscriptUpload: (id) =>
+    j(`/api/transcript/uploads/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 };

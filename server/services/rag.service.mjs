@@ -10,6 +10,8 @@ import { planRepository } from '../repositories/plan.repository.mjs';
 import { recommendationConfigRepository } from '../repositories/recommendation-config.repository.mjs';
 import { guardrailConfigRepository } from '../repositories/guardrail-config.repository.mjs';
 import { userRepository } from '../repositories/user.repository.mjs';
+import { transcriptRepository } from '../repositories/transcript.repository.mjs';
+import { mergeTranscriptEntriesIntoCurriculum } from './transcript.service.mjs';
 import { guardrailService } from './guardrail.service.mjs';
 import { demo } from '../demo-data.mjs';
 
@@ -34,6 +36,7 @@ function formatBasketSchedule(rawSchedule) {
 }
 
 const VALID_PAGES = {
+  '/progress': { label: 'Academic Progress & Transcript', url: '/progress', type: 'page' },
   '/roadmap': { label: 'Curriculum Roadmap', url: '/roadmap', type: 'page' },
   '/recommendations': { label: 'Course Recommendations', url: '/recommendations', type: 'page' },
   '/simulation': { label: 'What-If Simulation', url: '/simulation', type: 'page' },
@@ -103,6 +106,7 @@ export class RagService {
       configRes,
       guardrailRes,
       recsRes,
+      transcriptEntriesRes,
     ] = await Promise.allSettled([
       username ? userRepository.findByUsername(username) : null,
       username ? groupRepository.getStudentGroupAndAdvisor(username) : null,
@@ -115,6 +119,7 @@ export class RagService {
       recommendationConfigRepository.getActiveConfig(),
       guardrailConfigRepository.getActiveConfig(),
       canUseRecsClient ? recommendationService.getRecommendations(client) : null,
+      username ? transcriptRepository.listEntriesForUser(username) : [],
     ]);
 
     const user = userRes.status === 'fulfilled' ? userRes.value : null;
@@ -129,6 +134,8 @@ export class RagService {
     const config = configRes.status === 'fulfilled' ? configRes.value : null;
     const guardrailConfig = guardrailRes.status === 'fulfilled' ? guardrailRes.value : null;
     const rawRecs = recsRes.status === 'fulfilled' ? recsRes.value : null;
+    const transcriptEntries =
+      transcriptEntriesRes.status === 'fulfilled' ? (transcriptEntriesRes.value || []) : [];
 
     // Gather student's active curriculum if assigned or cached from SDU
     let activeCurriculum = sduCurriculum;
@@ -136,6 +143,9 @@ export class RagService {
       const sduCourses = sduCurriculum?.semesters?.flatMap((s) => s.courses || []) || [];
       const customCurr = await curriculumService.getCurriculumForStudent(username, sduCourses, sduCurriculum).catch(() => null);
       if (customCurr) activeCurriculum = customCurr;
+    }
+    if (transcriptEntries.length > 0) {
+      activeCurriculum = mergeTranscriptEntriesIntoCurriculum(transcriptEntries, activeCurriculum);
     }
 
     // Also include approved/in-progress courses from studentData cache
@@ -174,6 +184,15 @@ export class RagService {
     }
 
     // Build unified grounded courses index: student curriculum courses FIRST, then catalog supplements
+    const parseRagEcts = (...candidates) => {
+      for (const raw of candidates) {
+        if (raw === null || raw === undefined || String(raw).trim() === '') continue;
+        const num = Number(raw);
+        if (Number.isFinite(num) && num >= 0) return num;
+      }
+      return 5;
+    };
+
     const coursesMap = new Map();
 
     for (const c of allStudentCourses) {
@@ -185,7 +204,7 @@ export class RagService {
       coursesMap.set(normCode, {
         code: normCode,
         name: c.name || prev.name || cat?.name || normCode,
-        ects: Number(c.ects) || prev.ects || Number(cat?.ects) || 5,
+        ects: parseRagEcts(c.ects, prev.ects, cat?.ects, 5),
         description: c.description || prev.description || cat?.description || null,
         semester: c.semester ?? prev.semester ?? null,
         type: c.type || prev.type || 'Mandatory',
@@ -204,7 +223,7 @@ export class RagService {
       coursesMap.set(normCode, {
         code: normCode,
         name: cat.name || normCode,
-        ects: Number(cat.ects) || 5,
+        ects: parseRagEcts(cat.ects, 5),
         description: cat.description || null,
         semester: null,
         type: 'Catalog',
@@ -251,9 +270,10 @@ export class RagService {
 
     for (const c of completedMap.values()) {
       const grade = c.grade ? c.grade.toUpperCase().trim() : null;
-      const ects = Number(c.ects) || coursesMap.get(c.code)?.ects || 5;
+      const ects = parseRagEcts(c.ects, coursesMap.get(c.code)?.ects, 5);
       const isTakenNow = c.status === 'taken' || grade === 'IP';
-      const isPassed = !isTakenNow && (c.status === 'passed' || (grade && !['F', 'FX', 'I', 'NA', 'IP'].includes(grade)));
+      const isFailed = !isTakenNow && (c.status === 'failed' || grade === 'F' || grade === 'FX');
+      const isPassed = !isTakenNow && !isFailed && (c.status === 'passed' || (grade && !['F', 'FX', 'I', 'NA', 'IP'].includes(grade)));
 
       if (isTakenNow) {
         inProgressCodes.add(c.code);
@@ -267,10 +287,13 @@ export class RagService {
           grade: grade || 'Passed',
           status: c.status || 'passed',
         });
-        if (grade && GRADE_POINTS[grade] !== undefined) {
+        if (grade && GRADE_POINTS[grade] !== undefined && ects > 0 && !['I', 'NA', 'P', 'IP'].includes(grade)) {
           totalQualityPoints += GRADE_POINTS[grade] * ects;
           totalGpaEcts += ects;
         }
+      } else if (isFailed && grade && GRADE_POINTS[grade] !== undefined && ects > 0) {
+        totalQualityPoints += GRADE_POINTS[grade] * ects;
+        totalGpaEcts += ects;
       }
     }
 

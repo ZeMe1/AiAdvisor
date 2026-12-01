@@ -4,6 +4,10 @@ import { curriculumService } from '../services/curriculum.service.mjs';
 import { recommendationService } from '../services/recommendation.service.mjs';
 import { simulationService } from '../services/simulation.service.mjs';
 import { planService } from '../services/plan.service.mjs';
+import { transcriptService } from '../services/transcript.service.mjs';
+import { academicProgressService } from '../services/academic-progress.service.mjs';
+import { courseCatalogRepository } from '../repositories/course-catalog.repository.mjs';
+import { prerequisiteRepository } from '../repositories/prerequisite.repository.mjs';
 import { analyticsRepository } from '../repositories/analytics.repository.mjs';
 
 export class ScheduleController {
@@ -26,21 +30,62 @@ export class ScheduleController {
   }
 
   async getRoadmap(req, res) {
-    const sduCurriculum = await scheduleService.getCurriculum(req.client);
     const username = req.session?.username || req.client?.localUsername;
-    const studentCompleted = sduCurriculum?.semesters?.flatMap((s) => s.courses) || [];
+    const mergedCurriculum = await transcriptService.resolveCurriculumWithTranscript(
+      req.client,
+      username,
+      { includeCatalogScaffold: false, allowEmptyFallback: false }
+    );
+    const studentCompleted = mergedCurriculum?.semesters?.flatMap((s) => s.courses) || [];
 
     const roadmapData = await curriculumService.getRoadmapCurriculumsForStudent(
       username,
       studentCompleted,
-      sduCurriculum
+      mergedCurriculum
     );
     res.json(roadmapData);
   }
 
   async getEligibility(req, res) {
-    const sduCurriculum = await scheduleService.getCurriculum(req.client);
-    const result = await prerequisiteService.evaluateCurriculum(sduCurriculum);
+    const username = req.session?.username || req.client?.localUsername;
+    const mergedCurriculum = await transcriptService.resolveCurriculumWithTranscript(
+      req.client,
+      username,
+      { includeCatalogScaffold: false, allowEmptyFallback: true }
+    );
+    const [result, catalogCourses, rules] = await Promise.all([
+      prerequisiteService.evaluateCurriculum(mergedCurriculum),
+      courseCatalogRepository.listCourses().catch(() => []),
+      prerequisiteRepository.getAllPrerequisites().catch(() => []),
+    ]);
+
+    // Ensure catalog courses not yet listed in SDU curriculum also report accurate eligibility
+    if (Array.isArray(catalogCourses) && catalogCourses.length > 0) {
+      const completedMap = new Map();
+      for (const c of mergedCurriculum?.semesters?.flatMap((s) => s.courses || []) || []) {
+        if (!c?.code) continue;
+        const codeKey = c.code.toUpperCase().trim();
+        const existing = completedMap.get(codeKey);
+        const isPassed = c.status === 'passed';
+        const isPosGrade = c.grade && c.grade !== 'F' && c.grade !== 'FX';
+        if (!existing || isPassed || (existing.status !== 'passed' && isPosGrade)) {
+          completedMap.set(codeKey, c);
+        }
+      }
+
+      for (const cat of catalogCourses) {
+        const codeKey = cat.code.toUpperCase().trim();
+        if (result.courses[codeKey]) continue;
+        const check = prerequisiteService.checkCourseEligibility(codeKey, completedMap, rules);
+        result.courses[codeKey] = {
+          name: cat.name,
+          currentStatus: 'not_taken',
+          currentGrade: null,
+          ...check,
+        };
+      }
+    }
+
     res.json(result);
   }
 
@@ -141,6 +186,49 @@ export class ScheduleController {
     const { targetSemester } = req.query || {};
     const result = await planService.getApprovedPlan(req.client, targetSemester);
     res.json(result);
+  }
+
+  // --- Sprint 2: Academic Progress & Transcript Upload/Management (US9 & US10) ---
+  async getProgress(req, res) {
+    const username = req.client?.localUsername || req.session?.username;
+    const data = await academicProgressService.getStudentProgress(req.client, username);
+    res.json(data);
+  }
+
+  async getTranscriptCatalogOptions(req, res) {
+    const username = req.client?.localUsername || req.session?.username;
+    const data = await transcriptService.getCatalogOptions(username, req.client);
+    res.json(data);
+  }
+
+  async parseTranscript(req, res) {
+    const username = req.client?.localUsername || req.session?.username;
+    const data = await transcriptService.previewTranscriptUpload(username, req.body, req.client);
+    res.json(data);
+  }
+
+  async confirmTranscript(req, res) {
+    const username = req.client?.localUsername || req.session?.username;
+    const data = await transcriptService.confirmTranscript(username, req.body, req.client);
+    res.json(data);
+  }
+
+  async addManualTranscriptEntry(req, res) {
+    const username = req.client?.localUsername || req.session?.username;
+    const data = await transcriptService.addManualEntry(username, req.body, req.client);
+    res.json(data);
+  }
+
+  async deleteTranscriptEntry(req, res) {
+    const username = req.client?.localUsername || req.session?.username;
+    const data = await transcriptService.deleteEntry(username, req.params.id);
+    res.json(data);
+  }
+
+  async deleteTranscriptUpload(req, res) {
+    const username = req.client?.localUsername || req.session?.username;
+    const data = await transcriptService.deleteUpload(username, req.params.id);
+    res.json(data);
   }
 }
 

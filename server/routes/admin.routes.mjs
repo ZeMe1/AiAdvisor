@@ -14,6 +14,15 @@ import {
   groupIdParamSchema,
   auditLogsQuerySchema,
 } from '../schemas/sprint7.schema.mjs';
+import {
+  coursesQuerySchema,
+  courseCodeParamSchema,
+  createCourseSchema,
+  updateCourseSchema,
+  prerequisitesQuerySchema,
+  addPrerequisiteSchema,
+  deletePrerequisiteQuerySchema,
+} from '../schemas/sprint2.schema.mjs';
 import { asyncHandler } from '../middlewares/error.middleware.mjs';
 
 const router = Router();
@@ -93,6 +102,39 @@ router.get(
 router.post(
   '/system/retention-cleanup',
   asyncHandler((req, res) => adminController.runRetentionCleanup(req, res))
+);
+
+// Course Catalog & Prerequisite DAG Management (US6 & US7)
+router.get(
+  '/courses',
+  validateQuery(coursesQuerySchema),
+  asyncHandler((req, res) => adminController.listCourses(req, res))
+);
+router.post(
+  '/courses',
+  validateBody(createCourseSchema),
+  asyncHandler((req, res) => adminController.createCourse(req, res))
+);
+router.put(
+  '/courses/:code',
+  validateParams(courseCodeParamSchema),
+  validateBody(updateCourseSchema),
+  asyncHandler((req, res) => adminController.updateCourse(req, res))
+);
+router.get(
+  '/prerequisites',
+  validateQuery(prerequisitesQuerySchema),
+  asyncHandler((req, res) => adminController.getPrerequisites(req, res))
+);
+router.post(
+  '/prerequisites',
+  validateBody(addPrerequisiteSchema),
+  asyncHandler((req, res) => adminController.addPrerequisite(req, res))
+);
+router.delete(
+  '/prerequisites',
+  validateQuery(deletePrerequisiteQuerySchema),
+  asyncHandler((req, res) => adminController.removePrerequisite(req, res))
 );
 
 export default router;
