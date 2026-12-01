@@ -23,7 +23,10 @@ export default function Login({ onLogin, notice }) {
   return (
     <div className="auth-wrap">
       <form className="auth-card" onSubmit={submit}>
-        <div className="auth-logo">SDU · ZeMe</div>
+        <div className="auth-logo">
+          <span className="auth-logo-mark">A</span>
+          <span>SDU · AiAdvisor</span>
+        </div>
         <h1>Student Information System</h1>
         <p className="auth-sub">Log in with your my.sdu.edu.kz portal credentials</p>
         <label>

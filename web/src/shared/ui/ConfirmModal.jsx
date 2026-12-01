@@ -13,39 +13,22 @@ export default function ConfirmModal({
   if (!isOpen) return null;
 
   return (
-    <div
-      style={{
-        position: 'fixed',
-        inset: 0,
-        backgroundColor: 'rgba(0, 0, 0, 0.45)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        zIndex: 9998,
-        backdropFilter: 'blur(2px)',
-      }}
-      onClick={onCancel}
-    >
+    <div className="modal-backdrop" onClick={onCancel}>
       <div
-        className="card"
-        style={{
-          width: '100%',
-          maxWidth: '420px',
-          margin: '16px',
-          padding: '20px',
-          boxShadow: '0 8px 30px rgba(0,0,0,0.2)',
-        }}
+        className="modal-card"
+        style={{ maxWidth: '440px' }}
         onClick={(e) => e.stopPropagation()}
       >
-        <h3 style={{ margin: '0 0 10px 0', fontSize: '16px' }}>{title}</h3>
-        <p style={{ margin: '0 0 20px 0', color: 'var(--muted)', fontSize: '13.5px', lineHeight: 1.5 }}>
+        <h3 className="t-section">{title}</h3>
+        <p className="t-meta" style={{ margin: '8px 0 18px 0', fontSize: '13px', lineHeight: '19px' }}>
           {message}
         </p>
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-          <button className="btn" onClick={onCancel}>
+          <button type="button" className="btn" onClick={onCancel}>
             {cancelText}
           </button>
           <button
+            type="button"
             className={isDanger ? 'btn btn-danger' : 'btn btn-primary'}
             onClick={() => {
               onConfirm();

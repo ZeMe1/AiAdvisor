@@ -19,7 +19,11 @@ function renderInline(text) {
       return <strong key={segIdx}>{seg.slice(2, -2)}</strong>;
     }
     if (seg.startsWith('`') && seg.endsWith('`') && seg.length > 2) {
-      return <code key={segIdx} className="ai-chat-inline-code">{seg.slice(1, -1)}</code>;
+      return (
+        <code key={segIdx} className="ai-chat-inline-code">
+          {seg.slice(1, -1)}
+        </code>
+      );
     }
     return <React.Fragment key={segIdx}>{seg}</React.Fragment>;
   });
@@ -71,21 +75,22 @@ function renderFormattedText(text) {
   return blocks;
 }
 
-function SparkleIcon({ size = 18 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z" />
-    </svg>
-  );
-}
+const ChatBubbleIcon = () => (
+  <svg
+    width="16"
+    height="16"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.8"
+    aria-hidden="true"
+  >
+    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+  </svg>
+);
 
-function SendIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <line x1="22" y1="2" x2="11" y2="13" />
-      <polygon points="22 2 15 22 11 13 2 9 22 2" />
-    </svg>
-  );
+function getDraftStorageKey(username) {
+  return `zeme_ai_draft_${username || 'anon'}`;
 }
 
 export default function AiAssistantChat() {
@@ -94,6 +99,7 @@ export default function AiAssistantChat() {
   const currentUsername = profile?.username || me?.user?.username || me?.username;
 
   const [isOpen, setIsOpen] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
   const unreadAssistant = useMessagesStore((s) => s.unreadAssistant);
   const clearAssistantUnread = useMessagesStore((s) => s.clearAssistantUnread);
   const isOpenRef = useRef(isOpen);
@@ -102,8 +108,11 @@ export default function AiAssistantChat() {
     isOpenRef.current = isOpen;
     if (isOpen) {
       clearAssistantUnread();
+    } else {
+      setConfirmClear(false);
     }
   }, [isOpen, clearAssistantUnread]);
+
   const [messages, setMessages] = useState([]);
   const [inputMessage, setInputMessage] = useState('');
   const [loadingHistory, setLoadingHistory] = useState(false);
@@ -120,30 +129,44 @@ export default function AiAssistantChat() {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   };
 
-  // Clear local chat state when user switches accounts or logs out
+  // Reset chat state and restore per-user unsent draft when account changes
   useEffect(() => {
     setMessages([]);
     setAddedCodes(new Set());
     setRemovedCodes(new Set());
-    setInputMessage('');
     setErrorMessage(null);
+    setConfirmClear(false);
+    try {
+      const savedDraft = localStorage.getItem(getDraftStorageKey(currentUsername)) || '';
+      setInputMessage(savedDraft);
+    } catch {
+      setInputMessage('');
+    }
   }, [currentUsername]);
+
+  const updateDraftInput = (val) => {
+    setInputMessage(val);
+    try {
+      const key = getDraftStorageKey(currentUsername);
+      if (val) localStorage.setItem(key, val);
+      else localStorage.removeItem(key);
+    } catch {}
+  };
 
   // Load chat history + sync live plan state when the chat window opens
   useEffect(() => {
     if (isOpen && currentUsername) {
       setLoadingHistory(true);
       setErrorMessage(null);
-      Promise.all([
-        api.getChatMessages(),
-        api.getSavedPlan().catch(() => null),
-      ])
+      Promise.all([api.getChatMessages(), api.getSavedPlan().catch(() => null)])
         .then(([chatRes, planRes]) => {
           const loadedMsgs = chatRes.messages || [];
           setMessages(loadedMsgs);
           if (planRes && 'plan' in planRes) {
             const liveCourses = Array.isArray(planRes.plan?.courses) ? planRes.plan.courses : [];
-            const inPlanSet = new Set(liveCourses.map((c) => String(c.code || '').toUpperCase().trim()));
+            const inPlanSet = new Set(
+              liveCourses.map((c) => String(c.code || '').toUpperCase().trim())
+            );
             setAddedCodes(inPlanSet);
             const nextRemoved = new Set();
             for (const m of loadedMsgs) {
@@ -168,14 +191,13 @@ export default function AiAssistantChat() {
     }
   }, [messages, isTyping, isOpen]);
 
-  // Auto-grow composer textarea smoothly with long input (up to ~6 lines)
   useEffect(() => {
     const el = textareaRef.current;
     if (!el) return;
     el.style.height = 'auto';
-    const maxHeight = 132;
+    const maxHeight = 110;
     const nextHeight = Math.min(el.scrollHeight, maxHeight);
-    el.style.height = `${Math.max(nextHeight, 24)}px`;
+    el.style.height = `${Math.max(nextHeight, 34)}px`;
     el.style.overflowY = el.scrollHeight > maxHeight ? 'auto' : 'hidden';
   }, [inputMessage, isOpen]);
 
@@ -187,10 +209,9 @@ export default function AiAssistantChat() {
     const trimmed = String(rawText || '').trim();
     if (!trimmed || isTyping) return;
 
-    // Check if offline
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
       setErrorMessage('No connection, try again');
-      return; // Keeps the unsent message in input field
+      return;
     }
 
     const optimisticUserMsg = {
@@ -200,15 +221,13 @@ export default function AiAssistantChat() {
       created_at: new Date().toISOString(),
     };
 
-    // Optimistically show user message, keep input in case of failure
     setMessages((prev) => [...prev, optimisticUserMsg]);
     setIsTyping(true);
     setErrorMessage(null);
 
     try {
       const res = await api.sendChatMessage(trimmed);
-      // On success, clear input and replace with authoritative messages
-      setInputMessage('');
+      updateDraftInput('');
       if (res.assistantMessage) {
         setMessages((prev) => [
           ...prev.filter((m) => m.id !== optimisticUserMsg.id),
@@ -226,12 +245,13 @@ export default function AiAssistantChat() {
       setIsTyping(false);
     } catch (err) {
       console.error('[AiAssistantChat] Send error:', err);
-      // Rollback optimistic message
       setMessages((prev) => prev.filter((m) => m.id !== optimisticUserMsg.id));
       setIsTyping(false);
-      // Show specific server validation message on HTTP 4xx/5xx; show offline banner on connection failures
-      const isNetworkError = !err?.status || (typeof navigator !== 'undefined' && !navigator.onLine);
-      setErrorMessage(isNetworkError ? 'No connection, try again' : (err.message || 'Failed to send message'));
+      const isNetworkError =
+        !err?.status || (typeof navigator !== 'undefined' && !navigator.onLine);
+      setErrorMessage(
+        isNetworkError ? 'No connection, try again' : err.message || 'Failed to send message'
+      );
     }
   };
 
@@ -273,6 +293,7 @@ export default function AiAssistantChat() {
       setMessages([]);
       setAddedCodes(new Set());
       setRemovedCodes(new Set());
+      setConfirmClear(false);
     } catch (err) {
       console.error('[AiAssistantChat] Clear error:', err);
     }
@@ -340,7 +361,7 @@ export default function AiAssistantChat() {
     if (!isoString) return '';
     try {
       const d = new Date(isoString);
-      return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
     } catch {
       return '';
     }
@@ -348,28 +369,25 @@ export default function AiAssistantChat() {
 
   return (
     <>
-      {/* Floating Assistant Button */}
       <button
         type="button"
-        className={`ai-chat-floating-btn ${isOpen ? 'active' : ''}`}
+        className="ai-chat-floating-btn"
         onClick={handleToggle}
-        aria-label="Open AI Assistant Chat"
-        title="Open AI Assistant Chat"
+        aria-label="Open AI Academic Assistant"
+        title="AI Academic Assistant"
       >
-        <span className="ai-chat-btn-icon">
-          <SparkleIcon size={17} />
-        </span>
-        <span className="ai-chat-btn-text">{isOpen ? 'Close Chat' : 'AI Assistant'}</span>
+        <ChatBubbleIcon />
+        <span>{isOpen ? 'Close Chat' : 'AI Assistant'}</span>
         {!isOpen && unreadAssistant > 0 && (
           <span
             style={{
-              backgroundColor: '#D9381E',
+              background: 'var(--accent)',
               color: '#FFFFFF',
-              borderRadius: '999px',
-              padding: '1px 7px',
-              fontSize: '11px',
-              fontWeight: 700,
-              marginLeft: '4px',
+              borderRadius: 999,
+              padding: '0 6px',
+              fontSize: 11,
+              fontWeight: 500,
+              lineHeight: '18px',
             }}
           >
             {unreadAssistant > 99 ? '99+' : unreadAssistant}
@@ -377,34 +395,44 @@ export default function AiAssistantChat() {
         )}
       </button>
 
-      {/* Chat Window */}
       {isOpen && (
         <div className="ai-chat-window" role="dialog" aria-label="AI Academic Assistant">
-          {/* Header */}
           <div className="ai-chat-header">
-            <div className="ai-chat-header-left">
-              <div className="ai-chat-avatar">
-                <SparkleIcon size={18} />
-              </div>
-              <div className="ai-chat-header-info">
-                <div className="ai-chat-title">
-                  AI Academic Assistant
-                  <span className="ai-chat-status-dot" title="Online" />
-                </div>
-                <div className="ai-chat-subtitle">SDU Curriculum & Study Advisor</div>
-              </div>
+            <div>
+              <div className="ai-chat-title">AI Academic Assistant</div>
+              <div className="ai-chat-subtitle">SDU Curriculum & Study Advisor</div>
             </div>
+
             <div className="ai-chat-header-actions">
-              {messages.length > 0 && (
-                <button
-                  type="button"
-                  className="ai-chat-clear-btn"
-                  onClick={handleClearHistory}
-                  title="Clear conversation history"
-                >
-                  Clear
-                </button>
-              )}
+              {messages.length > 0 &&
+                (confirmClear ? (
+                  <>
+                    <button
+                      type="button"
+                      className="ai-chat-clear-btn"
+                      style={{ background: '#DC2626' }}
+                      onClick={handleClearHistory}
+                    >
+                      Confirm Clear
+                    </button>
+                    <button
+                      type="button"
+                      className="ai-chat-clear-btn"
+                      onClick={() => setConfirmClear(false)}
+                    >
+                      Cancel
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    className="ai-chat-clear-btn"
+                    onClick={() => setConfirmClear(true)}
+                    title="Clear conversation history"
+                  >
+                    Clear
+                  </button>
+                ))}
               <button
                 type="button"
                 className="ai-chat-close-btn"
@@ -416,33 +444,41 @@ export default function AiAssistantChat() {
             </div>
           </div>
 
-          {/* Error Banner */}
           {errorMessage && (
             <div className="ai-chat-error-banner">
               <span>{errorMessage}</span>
-              <button type="button" onClick={() => setErrorMessage(null)}>✕</button>
+              <button type="button" onClick={() => setErrorMessage(null)}>
+                ✕
+              </button>
             </div>
           )}
 
-          {/* Messages Body */}
           <div className="ai-chat-body">
             {loadingHistory ? (
-              <div className="ai-chat-loading">Loading conversation history…</div>
+              <div className="t-meta" style={{ margin: 'auto', textAlign: 'center' }}>
+                Loading conversation history…
+              </div>
             ) : messages.length === 0 ? (
               <div className="ai-chat-empty">
-                <div className="ai-chat-empty-badge">
-                  <SparkleIcon size={26} />
+                <div style={{ fontWeight: 600, marginBottom: 4 }}>
+                  Ask your Academic Assistant
                 </div>
-                <div className="ai-chat-empty-title">Ask your AI Academic Advisor</div>
-                <div className="ai-chat-empty-desc">
-                  Get instant answers grounded in your SDU transcript, curriculum roadmap, and prerequisite rules.
+                <div className="t-meta">
+                  Grounded on your SDU transcript, curriculum roadmap, and prerequisite rules.
                 </div>
                 <div className="ai-chat-prompts">
                   {QUICK_PROMPTS.map((prompt) => (
                     <button
                       key={prompt}
                       type="button"
-                      className="ai-chat-prompt-chip"
+                      className="btn"
+                      style={{
+                        justifyContent: 'flex-start',
+                        height: 'auto',
+                        padding: '8px 12px',
+                        textAlign: 'left',
+                        whiteSpace: 'normal',
+                      }}
                       onClick={() => sendText(prompt)}
                     >
                       {prompt}
@@ -456,157 +492,206 @@ export default function AiAssistantChat() {
                   key={msg.id || idx}
                   className={`ai-chat-bubble-row ${msg.sender === 'user' ? 'user-row' : 'assistant-row'}`}
                 >
-                  {msg.sender === 'assistant' && (
-                    <div className="ai-chat-msg-avatar" aria-hidden="true">
-                      <SparkleIcon size={13} />
-                    </div>
-                  )}
-                  <div className={`ai-chat-bubble ${msg.sender === 'user' ? 'user-bubble' : 'assistant-bubble'}`}>
-                    <div className="ai-chat-bubble-text">
+                  <div
+                    className={`ai-chat-bubble ${msg.sender === 'user' ? 'user-bubble' : 'assistant-bubble'}`}
+                  >
+                    <div>
                       {msg.sender === 'assistant' ? renderFormattedText(msg.content) : msg.content}
                     </div>
-                    {msg.sender === 'assistant' && Array.isArray(msg.courseCards) && msg.courseCards.length > 0 && (
-                      <div className="ai-chat-cards">
-                        {msg.courseCards.map((card) => {
-                          const isPlaceholder = Boolean(card.isElectivePlaceholder || /^XXX/i.test(card.code));
-                          const isAdded = !isPlaceholder && ((card.alreadyInPlan && !removedCodes.has(card.code)) || addedCodes.has(card.code));
-                          const isBusy = addingCode === card.code;
-                          const isDisabled =
-                            isBusy ||
-                            isPlaceholder ||
-                            (!isAdded && (!card.eligible || card.alreadyCompleted || card.currentlyTaking));
-                          const btnLabel = isBusy
-                            ? (isAdded ? 'Removing…' : 'Adding…')
-                            : isPlaceholder
-                              ? 'Select Elective'
-                              : card.alreadyCompleted
-                                ? 'Completed ✓'
-                                : card.currentlyTaking
-                                  ? 'In Progress ✓'
-                                  : isAdded
-                                    ? 'Remove from plan'
-                                    : 'Add to my plan';
 
-                          const detailsUrl = isPlaceholder
-                            ? `/electives/${encodeURIComponent(card.code)}${card.mufSqId ? `?mufSqId=${encodeURIComponent(card.mufSqId)}` : ''}`
-                            : `/courses/${encodeURIComponent(card.code)}${card.mufSqId ? `?mufSqId=${encodeURIComponent(card.mufSqId)}` : ''}`;
+                    {msg.sender === 'assistant' &&
+                      Array.isArray(msg.courseCards) &&
+                      msg.courseCards.length > 0 && (
+                        <div className="ai-chat-cards">
+                          {msg.courseCards.map((card) => {
+                            const isPlaceholder = Boolean(
+                              card.isElectivePlaceholder || /^XXX/i.test(card.code)
+                            );
+                            const isAdded =
+                              !isPlaceholder &&
+                              ((card.alreadyInPlan && !removedCodes.has(card.code)) ||
+                                addedCodes.has(card.code));
+                            const isBusy = addingCode === card.code;
+                            const isDisabled =
+                              isBusy ||
+                              isPlaceholder ||
+                              (!isAdded &&
+                                (!card.eligible ||
+                                  card.alreadyCompleted ||
+                                  card.currentlyTaking));
 
-                          return (
-                            <div
-                              key={card.code}
-                              className={`ai-chat-course-card ${card.eligible ? 'card-eligible' : 'card-ineligible'}`}
-                            >
-                              <div className="ai-chat-card-top">
-                                <div className="ai-chat-card-code-wrap">
-                                  <span className="ai-chat-card-code">{card.code}</span>
-                                  <span className="ai-chat-card-ects">{card.ects} ECTS</span>
-                                </div>
-                                <EligibilityBadge
-                                  status={card.eligibilityStatus || (card.eligible ? 'eligible' : 'not_eligible')}
-                                  missingCount={card.missingPrerequisites?.length || 0}
-                                />
-                              </div>
-                              <div className="ai-chat-card-name">{card.name}</div>
-                              {!card.eligible && Array.isArray(card.missingPrerequisites) && card.missingPrerequisites.length > 0 && (
-                                <div className="ai-chat-card-missing">
-                                  Missing: {card.missingPrerequisites.map((m) => `${m.code} (min ${m.minGrade})`).join(', ')}
-                                </div>
-                              )}
-                              <div className="ai-chat-card-actions">
-                                <button
-                                  type="button"
-                                  className="btn btn-mini ai-chat-card-view"
-                                  onClick={() => navigate(detailsUrl)}
+                            const btnLabel = isBusy
+                              ? isAdded
+                                ? 'Removing…'
+                                : 'Adding…'
+                              : isPlaceholder
+                                ? 'Select Elective'
+                                : card.alreadyCompleted
+                                  ? 'Completed'
+                                  : card.currentlyTaking
+                                    ? 'In Progress'
+                                    : isAdded
+                                      ? 'Remove from plan'
+                                      : 'Add to plan';
+
+                            const detailsUrl = isPlaceholder
+                              ? `/electives/${encodeURIComponent(card.code)}${card.mufSqId ? `?mufSqId=${encodeURIComponent(card.mufSqId)}` : ''}`
+                              : `/courses/${encodeURIComponent(card.code)}${card.mufSqId ? `?mufSqId=${encodeURIComponent(card.mufSqId)}` : ''}`;
+
+                            return (
+                              <div key={card.code} className="ai-chat-course-card">
+                                <div
+                                  style={{
+                                    display: 'flex',
+                                    justifyContent: 'space-between',
+                                    alignItems: 'center',
+                                    gap: 6,
+                                    marginBottom: 4,
+                                  }}
                                 >
-                                  Details →
-                                </button>
-                                <button
-                                  type="button"
-                                  className={`btn btn-mini ${isAdded ? 'ai-chat-card-remove' : 'ai-chat-card-add'}`}
-                                  disabled={isDisabled}
-                                  onClick={() => (isAdded ? handleRemoveCourseFromPlan(card.code) : handleAddCourseToPlan(card.code))}
+                                  <span style={{ fontWeight: 600 }}>
+                                    {card.code} · {card.ects} ECTS
+                                  </span>
+                                  <EligibilityBadge
+                                    status={
+                                      card.eligibilityStatus ||
+                                      (card.eligible ? 'eligible' : 'not_eligible')
+                                    }
+                                    missingCount={card.missingPrerequisites?.length || 0}
+                                  />
+                                </div>
+
+                                <div style={{ marginBottom: 6 }}>{card.name}</div>
+
+                                {!card.eligible &&
+                                  Array.isArray(card.missingPrerequisites) &&
+                                  card.missingPrerequisites.length > 0 && (
+                                    <div
+                                      className="t-meta"
+                                      style={{ color: 'var(--err-text)', marginBottom: 6 }}
+                                    >
+                                      Missing:{' '}
+                                      {card.missingPrerequisites
+                                        .map((m) => `${m.code} (min ${m.minGrade})`)
+                                        .join(', ')}
+                                    </div>
+                                  )}
+
+                                <div
+                                  style={{
+                                    display: 'flex',
+                                    justifyContent: 'space-between',
+                                    gap: 6,
+                                  }}
                                 >
-                                  {btnLabel}
-                                </button>
+                                  <button
+                                    type="button"
+                                    className="btn btn-sm"
+                                    onClick={() => navigate(detailsUrl)}
+                                  >
+                                    Details →
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className={`btn btn-sm ${isAdded ? 'btn-danger' : 'btn-primary'}`}
+                                    disabled={isDisabled}
+                                    onClick={() =>
+                                      isAdded
+                                        ? handleRemoveCourseFromPlan(card.code)
+                                        : handleAddCourseToPlan(card.code)
+                                    }
+                                  >
+                                    {btnLabel}
+                                  </button>
+                                </div>
                               </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                    {msg.sender === 'assistant' && Array.isArray(msg.links) && msg.links.length > 0 && (() => {
-                      const cardCodesSet = new Set((msg.courseCards || []).map((c) => c.code));
-                      const filteredLinks = msg.links.filter((l) => l.type !== 'course' || !cardCodesSet.has(l.code));
-                      if (filteredLinks.length === 0) return null;
-                      return (
-                        <div className="ai-chat-links">
-                          {filteredLinks.map((link, lIdx) => (
-                            <button
-                              key={link.url || lIdx}
-                              type="button"
-                              className={`ai-chat-link-pill ${link.type === 'course' ? 'course-link' : 'page-link'}`}
-                              onClick={() => navigate(link.url)}
-                              title={`Open ${link.label}`}
-                            >
-                              {link.type === 'course' && (
-                                <span
-                                  className={`ai-chat-link-dot ${link.eligible === false ? 'dot-blocked' : 'dot-ok'}`}
-                                />
-                              )}
-                              <span className="ai-chat-link-label">{link.label}</span>
-                              <span className="ai-chat-link-arrow">→</span>
-                            </button>
-                          ))}
+                            );
+                          })}
                         </div>
-                      );
-                    })()}
+                      )}
+
+                    {msg.sender === 'assistant' &&
+                      Array.isArray(msg.links) &&
+                      msg.links.length > 0 &&
+                      (() => {
+                        const cardCodesSet = new Set((msg.courseCards || []).map((c) => c.code));
+                        const filteredLinks = msg.links.filter(
+                          (l) => l.type !== 'course' || !cardCodesSet.has(l.code)
+                        );
+                        if (filteredLinks.length === 0) return null;
+                        return (
+                          <div className="ai-chat-links">
+                            {filteredLinks.map((link, lIdx) => (
+                              <button
+                                key={link.url || lIdx}
+                                type="button"
+                                className="btn btn-sm"
+                                onClick={() => navigate(link.url)}
+                              >
+                                {link.type === 'course' && (
+                                  <span
+                                    className="dot"
+                                    style={{
+                                      background:
+                                        link.eligible === false
+                                          ? 'var(--err-dot)'
+                                          : 'var(--ok-dot)',
+                                    }}
+                                  />
+                                )}
+                                <span>{link.label} →</span>
+                              </button>
+                            ))}
+                          </div>
+                        );
+                      })()}
+
                     <div className="ai-chat-bubble-time">{formatTime(msg.created_at)}</div>
                   </div>
                 </div>
               ))
             )}
 
-            {/* Typing Indicator */}
             {isTyping && (
               <div className="ai-chat-bubble-row assistant-row">
-                <div className="ai-chat-msg-avatar" aria-hidden="true">
-                  <SparkleIcon size={13} />
-                </div>
-                <div className="ai-chat-bubble assistant-bubble typing-bubble">
-                  <span className="typing-dot" />
-                  <span className="typing-dot" />
-                  <span className="typing-dot" />
-                  <span className="typing-text">AI Assistant is thinking…</span>
+                <div className="ai-chat-bubble assistant-bubble">
+                  <span className="t-meta">Assistant is preparing a response…</span>
                 </div>
               </div>
             )}
             <div ref={messagesEndRef} />
           </div>
 
-          {/* Footer Input Area */}
-          <form className="ai-chat-footer" onSubmit={handleSendMessage}>
-            <div className="ai-chat-composer">
-              <textarea
-                ref={textareaRef}
-                className="ai-chat-textarea"
-                placeholder="Ask about courses, prerequisites, GPA…"
-                rows={1}
-                value={inputMessage}
-                onChange={(e) => setInputMessage(e.target.value)}
-                onKeyDown={handleKeyDown}
-                disabled={isTyping}
-              />
-              <button
-                type="submit"
-                className="ai-chat-send-btn"
-                disabled={!inputMessage.trim() || isTyping}
-                aria-label="Send message"
-                title="Send message (Enter)"
-              >
-                <SendIcon />
-              </button>
-            </div>
-            <div className="ai-chat-hint">Enter to send · Shift+Enter for new line</div>
+          <form
+            className="ai-chat-footer"
+            onSubmit={handleSendMessage}
+            style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}
+          >
+            <textarea
+              ref={textareaRef}
+              className="inp"
+              placeholder="Ask about courses, prerequisites, GPA..."
+              rows={1}
+              value={inputMessage}
+              onChange={(e) => updateDraftInput(e.target.value)}
+              onKeyDown={handleKeyDown}
+              disabled={isTyping}
+              style={{
+                flex: 1,
+                resize: 'none',
+                padding: '7px 11px',
+                lineHeight: '18px',
+                minHeight: 34,
+                maxHeight: 110,
+              }}
+            />
+            <button
+              type="submit"
+              className="btn btn-primary"
+              disabled={!inputMessage.trim() || isTyping}
+            >
+              Send
+            </button>
           </form>
         </div>
       )}

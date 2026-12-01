@@ -21,7 +21,10 @@ export default function TwoFa({ onSubmit }) {
   return (
     <div className="auth-wrap">
       <form className="auth-card" onSubmit={submit}>
-        <div className="auth-logo">SDU · ZeMe</div>
+        <div className="auth-logo">
+          <span className="auth-logo-mark">A</span>
+          <span>SDU · AiAdvisor</span>
+        </div>
         <h1>Two-Factor Authentication</h1>
         <p className="auth-sub">Enter the 6-digit confirmation code sent to your SDU email</p>
         <input

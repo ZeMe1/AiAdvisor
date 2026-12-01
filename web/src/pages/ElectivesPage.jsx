@@ -23,7 +23,7 @@ export default function ElectivesPage() {
     }
   }, [curriculum, loadCurriculum]);
 
-  // Восстанавливаем курс из state или ищем в куррикулуме
+  // Recover elective group from router location state or cached curriculum
   const course = useMemo(() => {
     if (location.state?.course) return location.state.course;
     if (!curriculum?.semesters) return null;
@@ -76,7 +76,7 @@ export default function ElectivesPage() {
           if (res?.courses?.length > 0) {
             setList(res.courses);
           } else {
-            // Фолбэк на коды из программы
+            // Fallback to candidate codes from program curriculum
             setList(candidateCodes.map((c) => ({ code: c, name: '' })));
           }
         }
@@ -84,7 +84,7 @@ export default function ElectivesPage() {
         if (isMounted) {
           setError(err.message);
           toast.warn('Could not load courses from portal — displaying program codes');
-          // Никогда не разлогиниваем пользователя на ошибке элективов
+          // Never log out the user on elective fetch errors
           setList(candidateCodes.map((c) => ({ code: c, name: '' })));
         }
       } finally {
@@ -93,7 +93,9 @@ export default function ElectivesPage() {
     }
 
     fetchElectives();
-    return () => { isMounted = false; };
+    return () => {
+      isMounted = false;
+    };
   }, [course, candidateCodes, toast]);
 
   const groupName = course?.elective?.groupName || course?.name || code;
@@ -101,56 +103,89 @@ export default function ElectivesPage() {
 
   const handleChoose = (c) => {
     const targetMufSqId = c.sectionsParams?.mufSqId ?? mufSqId;
-    navigate(`/courses/${encodeURIComponent(c.code)}${targetMufSqId ? `?mufSqId=${encodeURIComponent(targetMufSqId)}` : ''}`);
+    navigate(
+      `/courses/${encodeURIComponent(c.code)}${targetMufSqId ? `?mufSqId=${encodeURIComponent(targetMufSqId)}` : ''}`
+    );
   };
 
   return (
-    <main className="page">
-      <div className="course-topline">
-        <button className="btn" onClick={() => navigate('/')}>← Back to courses</button>
-        <h2 className="course-title">
-          Elective — {groupName}
-          <span className="muted"> · choose course from group</span>
-        </h2>
+    <div className="stack-v">
+      <div className="page-head" style={{ marginBottom: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+          <button type="button" className="btn btn-sm" onClick={() => navigate('/')}>
+            ← Back to courses
+          </button>
+          <div>
+            <h1 className="t-page">Elective Group — {groupName}</h1>
+            <div className="t-meta" style={{ marginTop: 2 }}>
+              Choose a candidate course from this group to inspect available sections
+            </div>
+          </div>
+        </div>
       </div>
 
-      <Basket me={me} />
+      {!busy && error && (
+        <div className="alert alert-warn">
+          <span>
+            Could not fetch live elective details from portal ({error}) — showing candidate codes from your curriculum.
+          </span>
+        </div>
+      )}
 
       <section className="card">
-        <h2>Available courses ({list.length})</h2>
-        {busy && <p className="muted">Loading course list from portal…</p>}
-        {!busy && error && (
-          <p className="banner-warn">Could not fetch list from portal ({error}) — showing codes from your program.</p>
-        )}
-        <table className="tbl">
-          <thead>
-            <tr>
-              <th>№</th><th>course code</th><th>name</th><th>cr</th><th>ects</th><th>status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {list.map((c, i) => (
-              <tr key={c.code} className="st-not-taken">
-                <td className="dim c">{i + 1}</td>
-                <td className="code">{c.code}</td>
-                <td>{c.name || <span className="muted small">course title will be fetched upon selection</span>}</td>
-                <td className="c">{c.credits ?? '—'}</td>
-                <td className="c">{c.ects ?? '—'}</td>
-                <td className="c">
-                  <button className="btn" onClick={() => handleChoose(c)}>Choose</button>
-                </td>
-              </tr>
-            ))}
-            {list.length === 0 && !busy && (
+        <div className="card-head">
+          <h2 className="t-section">Available Candidate Courses ({list.length})</h2>
+          {busy && <span className="t-meta">Loading course list from portal…</span>}
+        </div>
+
+        <div className="tbl-wrap">
+          <table className="tbl">
+            <thead>
               <tr>
-                <td colSpan={6} className="dim c" style={{ padding: '2rem' }}>
-                  No courses found for this group.
-                </td>
+                <th style={{ width: 50 }}>#</th>
+                <th style={{ width: 130 }}>Course Code</th>
+                <th>Course Name</th>
+                <th style={{ width: 80 }}>Cr</th>
+                <th style={{ width: 80 }}>ECTS</th>
+                <th style={{ width: 130, textAlign: 'right' }}>Action</th>
               </tr>
-            )}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {list.map((c, i) => (
+                <tr key={c.code}>
+                  <td className="t-meta">{i + 1}</td>
+                  <td style={{ fontWeight: 500, color: 'var(--accent)' }}>{c.code}</td>
+                  <td>
+                    {c.name || (
+                      <span className="t-meta">Course title will be loaded upon selection</span>
+                    )}
+                  </td>
+                  <td className="t-meta">{c.credits ?? '—'}</td>
+                  <td>{c.ects ?? '—'}</td>
+                  <td style={{ textAlign: 'right' }}>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-primary"
+                      onClick={() => handleChoose(c)}
+                    >
+                      Choose Sections
+                    </button>
+                  </td>
+                </tr>
+              ))}
+              {list.length === 0 && !busy && (
+                <tr>
+                  <td colSpan={6} className="t-meta" style={{ textAlign: 'center', padding: 28 }}>
+                    No candidate courses found for this elective group.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
       </section>
-    </main>
+
+      <Basket me={me} />
+    </div>
   );
 }

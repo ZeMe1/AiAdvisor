@@ -5,7 +5,7 @@ import { useAuthStore } from '../stores/authStore.js';
 import { usePlanStore } from '../stores/planStore.js';
 import { useToast } from '../shared/ui/Toast.jsx';
 
-// Client-side cache for instant zero-latency page loading (stale-while-revalidate)
+// Client-side cache for zero-latency page loading (stale-while-revalidate)
 let globalRecCache = null;
 let globalRecCacheUser = null;
 
@@ -25,10 +25,10 @@ export default function RecommendationsPage() {
 
   const [loading, setLoading] = useState(!hasCachedData);
   const [data, setData] = useState(hasCachedData ? globalRecCache : null);
-  const [filterType, setFilterType] = useState('all'); // 'all' | 'interested' | 'retake' | 'mandatory' | 'elective'
-  const [sortBy, setSortBy] = useState('score'); // 'score' | 'semester' | 'ects' | 'name'
+  const [filterType, setFilterType] = useState('all');
+  const [sortBy, setSortBy] = useState('score');
   const [search, setSearch] = useState('');
-  const [feedbackLoading, setFeedbackLoading] = useState({});
+  const [feedbackLoading] = useState({});
 
   // US17: Personalized Semester Study Plan State
   const [planData, setPlanData] = useState(null);
@@ -97,25 +97,31 @@ export default function RecommendationsPage() {
           setLoading(false);
         }
       });
-    return () => { mounted = false; };
-  }, [currentUsername]);
+    return () => {
+      mounted = false;
+    };
+  }, [currentUsername, hasCachedData, toast]);
 
   const recommendedSet = data?.recommendedSet || [];
   const allRecommendations = data?.allRecommendations || [];
   const maxLimit = data?.maxEctsLimit || 21;
   const recommendedEcts = data?.recommendedEctsTotal || 0;
 
+  const recommendedCodeSet = useMemo(
+    () => new Set(recommendedSet.map((c) => c.id || `${c.code}:${c.name}`)),
+    [recommendedSet]
+  );
+
   // Calculate current planned ECTS from basket + local plan
   const basketCourses = me?.approved || [];
   const plannedEcts = useMemo(() => {
     const basketSum = basketCourses.reduce((sum, c) => sum + (Number(c.ects) || 5), 0);
-    const localPlanSum = plan.reduce((sum, p) => sum + 5, 0); // standard 5 ects
+    const localPlanSum = plan.reduce((sum) => sum + 5, 0);
     return basketSum + localPlanSum;
   }, [basketCourses, plan]);
 
   const isOverLimit = plannedEcts > maxLimit;
 
-  // Category counts for quick filter buttons
   const counts = useMemo(() => {
     return {
       all: allRecommendations.length,
@@ -126,9 +132,8 @@ export default function RecommendationsPage() {
     };
   }, [allRecommendations]);
 
-  // Filtered and sorted eligible courses list
   const filteredCourses = useMemo(() => {
-    let list = allRecommendations.filter((c) => {
+    const list = allRecommendations.filter((c) => {
       if (filterType === 'interested' && c.feedback !== true) return false;
       if (filterType === 'retake' && !c.isRetake) return false;
       if (filterType === 'mandatory' && !c.isMandatory) return false;
@@ -146,8 +151,10 @@ export default function RecommendationsPage() {
 
     return list.slice().sort((a, b) => {
       if (sortBy === 'score') return (b.score || 0) - (a.score || 0);
-      if (sortBy === 'semester') return (a.semester || 0) - (b.semester || 0) || (b.score || 0) - (a.score || 0);
-      if (sortBy === 'ects') return (b.ects || 0) - (a.ects || 0) || (b.score || 0) - (a.score || 0);
+      if (sortBy === 'semester')
+        return (a.semester || 0) - (b.semester || 0) || (b.score || 0) - (a.score || 0);
+      if (sortBy === 'ects')
+        return (b.ects || 0) - (a.ects || 0) || (b.score || 0) - (a.score || 0);
       if (sortBy === 'name') return a.name.localeCompare(b.name);
       return 0;
     });
@@ -156,32 +163,32 @@ export default function RecommendationsPage() {
   const handleOpenCourse = (c) => {
     const isElective = c.elective || /^XXX/i.test(c.code);
     if (isElective && c.elective?.mufSqId) {
-      navigate(`/electives/${encodeURIComponent(c.code)}?mufSqId=${encodeURIComponent(c.elective.mufSqId)}`);
+      navigate(
+        `/electives/${encodeURIComponent(c.code)}?mufSqId=${encodeURIComponent(c.elective.mufSqId)}`
+      );
     } else {
       const mufSqId = c.sectionsParams?.mufSqId;
-      navigate(`/courses/${encodeURIComponent(c.code)}${mufSqId ? `?mufSqId=${encodeURIComponent(mufSqId)}` : ''}`);
+      navigate(
+        `/courses/${encodeURIComponent(c.code)}${mufSqId ? `?mufSqId=${encodeURIComponent(mufSqId)}` : ''}`
+      );
     }
   };
 
   /**
-   * US19: Give Feedback on Recommendations with Instant Optimistic UI (0ms latency)
+   * US19: Give Feedback on Recommendations with Instant Optimistic UI
    */
   const handleFeedback = (course, isInterested) => {
     if (!data) return;
 
-    // Unique course key
-    const courseKey = course.id || (course.code && course.name ? `${course.code}:${course.name}` : course.code);
-
-    // Toggle off if user clicks the already active feedback button
+    const courseKey =
+      course.id || (course.code && course.name ? `${course.code}:${course.name}` : course.code);
     const targetVal = course.feedback === isInterested ? null : isInterested;
 
-    // QA Scenario 2: Mandatory courses cannot be hidden
     if (targetVal === false && course.isMandatory) {
       toast.warn('Mandatory courses cannot be hidden');
       return;
     }
 
-    // 1. Instant Optimistic Calculation in Memory (< 1ms)
     const interestWeight = Number(data.activeWeights?.interestWeight) || 1.5;
     let nextInterestBoost = 0;
     if (targetVal === true) {
@@ -207,14 +214,14 @@ export default function RecommendationsPage() {
       };
     });
 
-    // Re-rank candidates: highest score first, then earliest semester
-    const ranked = updatedAll.slice().sort((a, b) => (b.score || 0) - (a.score || 0) || (a.semester || 0) - (b.semester || 0));
+    const ranked = updatedAll
+      .slice()
+      .sort((a, b) => (b.score || 0) - (a.score || 0) || (a.semester || 0) - (b.semester || 0));
 
-    // Re-select recommended set fitting maxEctsLimit
     let accEcts = 0;
     const nextRecSet = [];
     for (const cand of ranked) {
-      if (cand.feedback === false && !cand.isMandatory) continue; // Exclude disliked electives
+      if (cand.feedback === false && !cand.isMandatory) continue;
       const cEcts = Number(cand.ects) || 5;
       if (accEcts + cEcts <= (data.maxEctsLimit || 21) || nextRecSet.length === 0) {
         nextRecSet.push(cand);
@@ -229,30 +236,30 @@ export default function RecommendationsPage() {
       recommendedEctsTotal: accEcts,
     };
 
-    // Instant UI update (< 1ms)
     setData(optimisticData);
     globalRecCache = optimisticData;
 
-    // Fast feedback notification
     const displayName = course.name || course.code;
     if (targetVal === null) {
-      toast.info(`Cleared feedback for ${displayName}`);
+      toast.info(`Cleared preference for ${displayName}`);
     } else if (targetVal === false) {
-      toast.info(`Marked "${displayName}" as not interesting`);
+      toast.info(`Skipped "${displayName}"`);
     } else {
       toast.success(`Marked "${displayName}" as interested`);
     }
 
-    // 2. Non-blocking asynchronous backend synchronization
-    api.submitRecommendationFeedback(course.id || course.code, targetVal, data.targetSemester)
+    api
+      .submitRecommendationFeedback(course.id || course.code, targetVal, data.targetSemester)
       .catch((err) => {
         console.error('[Feedback sync error]', err);
         toast.error('Failed to sync feedback with server: ' + err.message);
-        // Rollback by refreshing from server
-        api.recommendations().then((fresh) => {
-          setData(fresh);
-          globalRecCache = fresh;
-        }).catch(console.error);
+        api
+          .recommendations()
+          .then((fresh) => {
+            setData(fresh);
+            globalRecCache = fresh;
+          })
+          .catch(console.error);
       });
   };
 
@@ -289,7 +296,8 @@ export default function RecommendationsPage() {
         totalEcts: planData.totalEcts,
       });
       setPlanApproved(true);
-      toast.success('Study plan approved and saved! Your Roadmap is now updated with your planned courses.');
+      window.dispatchEvent(new CustomEvent('zeme:plan-updated', { detail: planData }));
+      toast.success('Study plan approved and saved to your Roadmap.');
     } catch (err) {
       toast.error('Failed to save study plan: ' + err.message);
     } finally {
@@ -305,7 +313,8 @@ export default function RecommendationsPage() {
       if (res.plan) {
         setPlanData({
           ...res.plan,
-          targetSemester: res.plan.targetSemester ?? res.plan.target_semester ?? planData.targetSemester,
+          targetSemester:
+            res.plan.targetSemester ?? res.plan.target_semester ?? planData.targetSemester,
           totalEcts: res.plan.totalEcts ?? res.plan.total_ects ?? res.totalEcts,
         });
         setPlanApproved(true);
@@ -323,139 +332,95 @@ export default function RecommendationsPage() {
   };
 
   return (
-    <main className="page" style={{ maxWidth: 1280, margin: '0 auto', padding: '14px' }}>
-      {/* Top Banner / Academic Snapshot */}
-      <section className="card" style={{ marginBottom: '14px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '2px' }}>
-              <h2 style={{ margin: 0, fontSize: '18px', color: 'var(--blue-dark)' }}>Personalized Course Recommendations</h2>
-            </div>
-            <p className="muted small" style={{ margin: 0 }}>
-              AI-driven course suggestions tailored to your academic standing, completed prerequisites, and curriculum requirements.
-            </p>
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-            <div style={{ background: '#f4f7fa', border: '1px solid var(--line)', padding: '6px 14px', borderRadius: '6px', textAlign: 'center' }}>
-              <div style={{ fontSize: '11px', color: 'var(--muted)', textTransform: 'uppercase', fontWeight: 700 }}>Cumulative GPA</div>
-              <div style={{ fontSize: '18px', fontWeight: 700, color: 'var(--blue)' }}>
-                {data?.gpa ? Number(data.gpa).toFixed(2) : '3.20'}
-              </div>
-            </div>
-
-            <div style={{ background: '#f4f7fa', border: '1px solid var(--line)', padding: '6px 14px', borderRadius: '6px', textAlign: 'center' }}>
-              <div style={{ fontSize: '11px', color: 'var(--muted)', textTransform: 'uppercase', fontWeight: 700 }}>Target Semester</div>
-              <div style={{ fontSize: '18px', fontWeight: 700, color: '#00773c' }}>
-                Semester {data?.targetSemester || 1}
-              </div>
-            </div>
-
-            <div style={{ background: '#f4f7fa', border: '1px solid var(--line)', padding: '6px 14px', borderRadius: '6px', textAlign: 'center' }}>
-              <div style={{ fontSize: '11px', color: 'var(--muted)', textTransform: 'uppercase', fontWeight: 700 }}>Recommended Load</div>
-              <div style={{ fontSize: '18px', fontWeight: 700, color: 'var(--blue-dark)' }}>
-                {recommendedEcts} / {maxLimit} <span style={{ fontSize: '12px', fontWeight: 600 }}>ECTS</span>
-              </div>
-            </div>
-
-            {data?.activeWeights && (
-              <div style={{ background: '#f4f7fa', border: '1px solid var(--line)', padding: '6px 12px', borderRadius: '6px', textAlign: 'center' }}>
-                <div style={{ fontSize: '11px', color: 'var(--muted)', textTransform: 'uppercase', fontWeight: 700 }}>Engine Weights (R/I/G)</div>
-                <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--blue-dark)', marginTop: '2px' }}>
-                  {data.activeWeights.retakeWeight}x / {data.activeWeights.interestWeight}x / {data.activeWeights.gpaWeight}x
-                </div>
-              </div>
-            )}
-
-            <button
-              type="button"
-              className="btn btn-ghost"
-              style={{ fontWeight: 600, fontSize: '12.5px', border: '1px solid var(--line)', padding: '8px 12px' }}
-              onClick={() => navigate('/simulation')}
-              title="Simulate different credit loads and graduation timeline"
-            >
-              Simulate 'What-If'
-            </button>
+    <div className="stack-v">
+      <div className="page-head" style={{ marginBottom: 0 }}>
+        <div>
+          <h1 className="t-page">Course Recommendations</h1>
+          <div className="t-meta" style={{ marginTop: 2 }}>
+            Cumulative GPA: <strong style={{ color: 'var(--text-primary)' }}>{data?.gpa ? Number(data.gpa).toFixed(2) : '3.20'}</strong>
+            {' · '}Target: <strong style={{ color: 'var(--text-primary)' }}>Semester {data?.targetSemester || 1}</strong>
+            {' · '}Recommended Bundle: <strong style={{ color: 'var(--text-primary)' }}>{recommendedEcts} / {maxLimit} ECTS</strong>
           </div>
         </div>
 
-        {/* ECTS Overload Warning */}
-        {isOverLimit && (
-          <div className="banner-warn" style={{ marginTop: '10px' }}>
-            <b>ECTS Limit Warning:</b> Your current planned registration ({plannedEcts} ECTS) exceeds the recommended limit of {maxLimit} ECTS per semester.
-          </div>
-        )}
-      </section>
+        <button type="button" className="btn" onClick={() => navigate('/simulation')}>
+          What-If Simulator →
+        </button>
+      </div>
+
+      {isOverLimit && (
+        <div className="alert alert-warn">
+          <span>
+            <strong>ECTS Limit Notice:</strong> Your combined basket and local plan ({plannedEcts} ECTS) exceeds the recommended policy ceiling of {maxLimit} ECTS per semester.
+          </span>
+        </div>
+      )}
 
       {loading ? (
-        <section className="card" style={{ textAlign: 'center', padding: '28px' }}>
-          <p className="muted">Analyzing your curriculum, prerequisites, and GPA…</p>
+        <section className="card">
+          <div className="card-body">
+            <span className="t-meta">Analyzing your curriculum, prerequisites, and GPA…</span>
+          </div>
         </section>
       ) : data?.isProgramDisabled ? (
-        <section
-          className="card"
-          style={{
-            textAlign: 'center',
-            padding: '36px 20px',
-            border: '2px solid #D9381E',
-            backgroundColor: '#fff8f7',
-            borderRadius: '8px',
-            marginBottom: '14px',
-          }}
-        >
-          <h2 style={{ color: '#D9381E', margin: '0 0 8px 0', fontSize: '20px' }}>
-            AI Recommendations Disabled for Your Program
-          </h2>
-          <p style={{ maxWidth: '640px', margin: '0 auto 16px auto', color: '#1c2733', fontSize: '14px', lineHeight: 1.5 }}>
-            {data.disabledReason || `AI-driven course recommendations for ${data.studentProgram || 'your study program'} have been disabled by university academic policy.`}
-          </p>
-          <div style={{ display: 'inline-flex', gap: '8px', alignItems: 'center', backgroundColor: '#fff', border: '1px solid #fad2cf', padding: '6px 14px', borderRadius: '4px' }}>
-            <span style={{ fontSize: '13px', fontWeight: 600, color: '#002B49' }}>Academic Program:</span>
-            <span style={{ fontSize: '13px', fontWeight: 700, color: '#D9381E' }}>{data.studentProgram || 'Active Program'}</span>
+        <section className="card">
+          <div className="card-head">
+            <h2 className="t-section">Recommendations Disabled for Your Program</h2>
+            <span className="pill pill-err">{data.studentProgram || 'Active Program'}</span>
           </div>
-          <p className="muted small" style={{ marginTop: '16px', marginBottom: 0 }}>
-            Please consult your assigned academic advisor or refer to the official program curriculum to plan your semester courses.
-          </p>
+          <div className="card-body">
+            <p style={{ marginBottom: 8 }}>
+              {data.disabledReason ||
+                `Automated course recommendations for ${data.studentProgram || 'your study program'} have been disabled by university academic policy.`}
+            </p>
+            <p className="t-meta">
+              Consult your assigned academic advisor or review your program curriculum directly.
+            </p>
+          </div>
         </section>
       ) : (
         <>
-          {/* US17: Personalized Semester Study Plan Section */}
-          <section className="card" style={{ marginBottom: '16px', borderLeft: '4px solid #7c3aed' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap', gap: '10px' }}>
-              <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                  <h2 style={{ margin: 0, fontSize: '18px', color: '#4c1d95' }}>
-                    Personalized Semester Study Plan
-                  </h2>
-                  {planApproved && (
-                    <span style={{ backgroundColor: '#e6f4ea', color: '#137333', border: '1px solid #ceead6', padding: '2px 8px', borderRadius: 4, fontSize: '11px', fontWeight: 700 }}>
-                      Approved & Saved on Roadmap
-                    </span>
-                  )}
-                </div>
-                <p className="muted small" style={{ margin: '3px 0 0' }}>
-                  Automated study plan prioritizing retakes, core requirements, and eligible electives up to the university {maxLimit} ECTS policy limit.
-                </p>
+          {/* Block 1: Personalized Semester Study Plan (US17) */}
+          <section className="card">
+            <div className="card-head">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <h2 className="t-section">
+                  Personalized Semester Study Plan
+                  {planData ? ` — Semester ${planData.targetSemester}` : ''}
+                </h2>
+                {planData && (
+                  <span className="pill pill-accent">
+                    {planData.totalEcts} / {planData.maxEctsLimit || maxLimit} ECTS
+                  </span>
+                )}
+                {planData &&
+                  (planApproved ? (
+                    <span className="pill pill-ok">Approved Plan</span>
+                  ) : (
+                    <span className="pill pill-warn">Draft Suggestion</span>
+                  ))}
               </div>
 
-              <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 <button
                   type="button"
-                  className="btn"
+                  className="btn btn-sm"
                   disabled={planLoading}
                   onClick={handleGeneratePlan}
-                  style={{ fontWeight: 600, fontSize: '13px', padding: '6px 14px' }}
                 >
-                  {planLoading ? 'Generating…' : planData ? 'Regenerate Plan' : 'Generate Study Plan'}
+                  {planLoading
+                    ? 'Generating…'
+                    : planData
+                      ? 'Regenerate Plan'
+                      : 'Generate Optimal Plan'}
                 </button>
 
                 {planData && (
                   <button
                     type="button"
-                    className="btn btn-primary"
+                    className="btn btn-sm btn-primary"
                     disabled={planLoading}
                     onClick={handleSavePlan}
-                    style={{ fontWeight: 600, fontSize: '13px', padding: '6px 14px', backgroundColor: '#7c3aed', borderColor: '#6d28d9' }}
                   >
                     {planApproved ? 'Re-Approve Plan' : 'Approve & Save Plan'}
                   </button>
@@ -464,9 +429,8 @@ export default function RecommendationsPage() {
                 {planApproved && (
                   <button
                     type="button"
-                    className="btn btn-ghost"
+                    className="btn btn-sm"
                     onClick={() => navigate('/roadmap')}
-                    style={{ fontWeight: 600, fontSize: '13px', padding: '6px 14px', border: '1px solid #c4b5fd', color: '#6d28d9' }}
                   >
                     View on Roadmap →
                   </button>
@@ -475,585 +439,224 @@ export default function RecommendationsPage() {
             </div>
 
             {!planData ? (
-              <div style={{ backgroundColor: '#faf5ff', border: '1px dashed #d8b4fe', borderRadius: 8, padding: '20px', textAlign: 'center' }}>
-                <h3 style={{ margin: '0 0 6px 0', fontSize: '15px', color: '#5b21b6' }}>
-                  Generate Your Balanced Study Plan for Next Registration
-                </h3>
-                <p className="muted small" style={{ margin: '0 0 14px 0', maxWidth: 560, marginLeft: 'auto', marginRight: 'auto' }}>
-                  Our intelligent planner packs required retakes first, fills required mandatory courses for Semester {data?.targetSemester || 1}, and selects the best electives within your {maxLimit} ECTS ceiling.
-                </p>
+              <div className="card-body" style={{ textAlign: 'center', padding: 26 }}>
+                <div style={{ fontWeight: 500, marginBottom: 4 }}>
+                  Generate a balanced study plan for Semester {data?.targetSemester || 1}
+                </div>
+                <div className="t-meta" style={{ marginBottom: 14 }}>
+                  Packs required retakes first, schedules core mandatory courses, and selects eligible electives within your {maxLimit} ECTS policy limit.
+                </div>
                 <button
                   type="button"
                   className="btn btn-primary"
-                  onClick={handleGeneratePlan}
                   disabled={planLoading}
-                  style={{ backgroundColor: '#7c3aed', borderColor: '#6d28d9', padding: '8px 20px', fontWeight: 600 }}
+                  onClick={handleGeneratePlan}
                 >
-                  {planLoading ? 'Generating Plan…' : `Generate Plan for Semester ${data?.targetSemester || 1}`}
+                  {planLoading ? 'Generating Plan…' : 'Generate Optimal Plan'}
                 </button>
               </div>
             ) : (
-              <>
-                {/* Plan Summary Bar */}
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px', padding: '10px 14px', backgroundColor: '#faf5ff', borderRadius: 6, border: '1px solid #ede9fe', marginBottom: '14px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' }}>
-                    <div>
-                      <span className="muted small" style={{ display: 'block', fontSize: '10.5px', textTransform: 'uppercase', fontWeight: 700 }}>Semester</span>
-                      <b style={{ color: '#5b21b6', fontSize: '15px' }}>Semester {planData.targetSemester}</b>
-                    </div>
-                    <div>
-                      <span className="muted small" style={{ display: 'block', fontSize: '10.5px', textTransform: 'uppercase', fontWeight: 700 }}>Total Load</span>
-                      <b style={{ color: planData.totalEcts > maxLimit ? '#c5221f' : '#5b21b6', fontSize: '15px' }}>
-                        {planData.totalEcts} / {planData.maxEctsLimit || maxLimit} ECTS
-                      </b>
-                    </div>
-                    <div>
-                      <span className="muted small" style={{ display: 'block', fontSize: '10.5px', textTransform: 'uppercase', fontWeight: 700 }}>Status</span>
-                      <span style={{ fontSize: '12px', fontWeight: 600, color: planData.totalEcts <= maxLimit ? '#00773c' : '#c5221f' }}>
-                        {planData.totalEcts <= maxLimit ? 'Within Policy Limit' : 'Exceeds ECTS Limit'}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                    <span style={{ backgroundColor: '#fff', border: '1px solid #ddd6fe', padding: '3px 8px', borderRadius: 4, fontSize: '11.5px', color: '#4c1d95', fontWeight: 600 }}>
-                      {planData.courses.length} total courses
-                    </span>
-                    {planData.courses.filter(c => c.isRetake).length > 0 && (
-                      <span style={{ backgroundColor: '#fce8e6', border: '1px solid #fad2cf', padding: '3px 8px', borderRadius: 4, fontSize: '11.5px', color: '#c5221f', fontWeight: 700 }}>
-                        {planData.courses.filter(c => c.isRetake).length} retakes
-                      </span>
-                    )}
-                    <span style={{ backgroundColor: '#fff', border: '1px solid #ddd6fe', padding: '3px 8px', borderRadius: 4, fontSize: '11.5px', color: '#4c1d95', fontWeight: 600 }}>
-                      {planData.courses.filter(c => c.isMandatory && !c.isRetake).length} mandatory
-                    </span>
-                    <span style={{ backgroundColor: '#fff', border: '1px solid #ddd6fe', padding: '3px 8px', borderRadius: 4, fontSize: '11.5px', color: '#4c1d95', fontWeight: 600 }}>
-                      {planData.courses.filter(c => !c.isMandatory).length} electives
-                    </span>
-                  </div>
-                </div>
-
-                {/* Plan Courses Cards */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '12px', marginBottom: '8px' }}>
-                  {planData.courses.map((c) => {
-                    const isElective = !c.isMandatory;
-                    const cKey = (c.code && c.name ? `${c.code}:${c.name}` : c.code);
-                    return (
-                      <div
-                        key={cKey}
-                        style={{
-                          border: c.isRetake ? '1px solid #fad2cf' : '1px solid #ddd6fe',
-                          borderRadius: '6px',
-                          padding: '12px',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          justifyContent: 'space-between',
-                          backgroundColor: c.isRetake ? '#fffbfb' : '#ffffff',
-                          boxShadow: '0 1px 3px rgba(124, 58, 237, 0.05)',
-                        }}
-                      >
-                        <div>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '6px', gap: '8px' }}>
-                            <span className="code" style={{ fontSize: '15px' }}>{c.code}</span>
-                            <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
-                              {c.isRetake ? (
-                                <span style={{ backgroundColor: '#f6c9c9', color: '#7c1a1a', border: '1px solid #d98a8a', padding: '2px 6px', borderRadius: '3px', fontSize: '11px', fontWeight: 700 }}>
-                                  Retake (Priority 1)
-                                </span>
-                              ) : c.isMandatory ? (
-                                <span style={{ backgroundColor: '#e8edf2', color: 'var(--blue)', border: '1px solid #b9c4cf', padding: '2px 6px', borderRadius: '3px', fontSize: '11px', fontWeight: 700 }}>
-                                  Core Mandatory
-                                </span>
-                              ) : (
-                                <span style={{ backgroundColor: '#faf5ff', color: '#6d28d9', border: '1px solid #c4b5fd', padding: '2px 6px', borderRadius: '3px', fontSize: '11px', fontWeight: 600 }}>
-                                  Elective
-                                </span>
-                              )}
-
-                              <span style={{ backgroundColor: '#e6f4ea', color: '#00773c', border: '1px solid #ceead6', padding: '2px 6px', borderRadius: '3px', fontSize: '11px', fontWeight: 700 }}>
-                                {c.ects} ECTS
-                              </span>
-                            </div>
-                          </div>
-
-                          <div style={{ fontWeight: 600, fontSize: '14px', marginBottom: '6px', color: '#1c2733' }}>
-                            {c.name}
-                          </div>
-
-                          <div style={{ backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderLeft: '3px solid #7c3aed', padding: '6px 8px', borderRadius: 4, fontSize: '12px', color: '#475569', marginBottom: '8px', lineHeight: 1.4 }}>
-                            {c.reason}
-                          </div>
-                        </div>
-
-                        <div style={{ marginTop: 'auto', paddingTop: '8px', borderTop: '1px solid #f1f5f9', display: 'flex', gap: '8px', alignItems: 'center', justifyContent: 'space-between' }}>
-                          <button
-                            type="button"
-                            className="btn btn-danger btn-mini"
-                            disabled={planLoading}
-                            onClick={() => handleRemovePlanCourse(c.code)}
-                            style={{ fontSize: '11.5px', padding: '3px 9px', fontWeight: 600 }}
-                          >
-                            Remove
-                          </button>
-
-                          <button
-                            type="button"
-                            className="btn btn-sm"
-                            onClick={() => handleOpenCourse(c)}
-                            style={{ fontSize: '12px', padding: '3px 8px' }}
-                          >
-                            Section Info →
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </>
-            )}
-          </section>
-
-          {/* Recommended Set Section (Respects ECTS Limit & US19 Feedback) */}
-          <section className="card" style={{ marginBottom: '14px', borderLeft: '4px solid var(--blue)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap', gap: '8px' }}>
-              <div>
-                <h2 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--blue-dark)' }}>
-                  Recommended Study Set ({recommendedEcts} ECTS)
-                </h2>
-                <p className="muted small" style={{ margin: '2px 0 0' }}>
-                  Optimal set of core requirements and eligible courses within the {maxLimit} ECTS semester limit.
-                </p>
-              </div>
-              <span
-                style={{
-                  backgroundColor: '#e8edf2',
-                  color: 'var(--blue-dark)',
-                  border: '1px solid var(--line)',
-                  padding: '3px 10px',
-                  borderRadius: '4px',
-                  fontSize: '12px',
-                  fontWeight: 600,
-                }}
-              >
-                {recommendedSet.length} courses suggested
-              </span>
-            </div>
-
-            {recommendedSet.length === 0 ? (
-              <p className="muted">No eligible recommendations found for the upcoming semester.</p>
-            ) : (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '12px' }}>
-                {recommendedSet.map((c) => {
-                  const courseKey = c.id || `${c.code}:${c.name}`;
-                  const isBusy = !!feedbackLoading[courseKey];
-                  return (
-                    <div
-                      key={courseKey}
-                      style={{
-                        border: '1px solid var(--line)',
-                        borderRadius: '6px',
-                        padding: '12px',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        justifyContent: 'space-between',
-                        backgroundColor: '#fff',
-                        boxShadow: '0 1px 2px rgba(22, 41, 110, .06)',
-                      }}
-                    >
-                      <div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '6px', gap: '8px' }}>
-                          <span className="code" style={{ fontSize: '15px' }}>
-                            {c.code}
-                          </span>
-                          <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
-                            {c.isMandatory ? (
-                              <span
-                                style={{
-                                  backgroundColor: '#e8edf2',
-                                  color: 'var(--blue)',
-                                  border: '1px solid #b9c4cf',
-                                  padding: '2px 6px',
-                                  borderRadius: '3px',
-                                  fontSize: '11px',
-                                  fontWeight: 700,
-                                }}
-                              >
-                                Mandatory
-                              </span>
+              <div className="tbl-wrap">
+                <table className="tbl">
+                  <thead>
+                    <tr>
+                      <th style={{ width: 115 }}>Course</th>
+                      <th>Course Name</th>
+                      <th style={{ width: 120 }}>Category</th>
+                      <th style={{ width: 75 }}>ECTS</th>
+                      <th>Why Included</th>
+                      <th style={{ width: 195, textAlign: 'right' }}>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {planData.courses.map((c) => {
+                      const cKey = c.code && c.name ? `${c.code}:${c.name}` : c.code;
+                      return (
+                        <tr key={cKey}>
+                          <td style={{ fontWeight: 500, color: 'var(--accent)' }}>{c.code}</td>
+                          <td style={{ fontWeight: 500 }}>{c.name}</td>
+                          <td>
+                            {c.isRetake ? (
+                              <span className="pill pill-err">Retake</span>
+                            ) : c.isMandatory ? (
+                              <span className="pill pill-accent">Mandatory</span>
                             ) : (
-                              <span
-                                style={{
-                                  backgroundColor: '#f4f7fa',
-                                  color: '#1c2733',
-                                  border: '1px solid var(--line)',
-                                  padding: '2px 6px',
-                                  borderRadius: '3px',
-                                  fontSize: '11px',
-                                  fontWeight: 600,
-                                }}
-                              >
-                                Elective
-                              </span>
+                              <span className="pill pill-neutral">Elective</span>
                             )}
-
-                            {c.isRetake && (
-                              <span
-                                style={{
-                                  backgroundColor: '#f6c9c9',
-                                  color: '#7c1a1a',
-                                  border: '1px solid #d98a8a',
-                                  padding: '2px 6px',
-                                  borderRadius: '3px',
-                                  fontSize: '11px',
-                                  fontWeight: 700,
-                                }}
+                          </td>
+                          <td>{c.ects}</td>
+                          <td className="t-meta">{c.reason}</td>
+                          <td style={{ textAlign: 'right' }}>
+                            <div style={{ display: 'inline-flex', gap: 6 }}>
+                              <button
+                                type="button"
+                                className="btn btn-sm"
+                                onClick={() => handleOpenCourse(c)}
                               >
-                                Retake
-                              </span>
-                            )}
-
-                            <span
-                              style={{
-                                backgroundColor: '#e6f4ea',
-                                color: '#00773c',
-                                border: '1px solid #ceead6',
-                                padding: '2px 6px',
-                                borderRadius: '3px',
-                                fontSize: '11px',
-                                fontWeight: 700,
-                              }}
-                            >
-                              {c.ects} ECTS
-                            </span>
-                          </div>
-                        </div>
-
-                        <div style={{ fontWeight: 600, fontSize: '14px', marginBottom: '6px', color: '#1c2733' }}>
-                          {c.name}
-                        </div>
-
-                        {/* AI Score and Factor Badges */}
-                        <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', marginBottom: '8px', alignItems: 'center' }}>
-                          <span
-                            style={{
-                              backgroundColor: '#e8edf2',
-                              color: 'var(--blue-dark)',
-                              border: '1px solid #b9c4cf',
-                              padding: '2px 7px',
-                              borderRadius: '3px',
-                              fontSize: '11px',
-                              fontWeight: 700,
-                            }}
-                            title="Overall ranking score calculated by the AI engine"
-                          >
-                            Score: {c.score}
-                          </span>
-                          {c.scoreBreakdown?.interestBoost > 0 && (
-                            <span
-                              style={{
-                                backgroundColor: '#e6f4ea',
-                                color: '#00773c',
-                                border: '1px solid #ceead6',
-                                padding: '2px 6px',
-                                borderRadius: '3px',
-                                fontSize: '11px',
-                                fontWeight: 600,
-                              }}
-                              title={`Boost from student interest: +${c.scoreBreakdown.interestBoost} pts`}
-                            >
-                              ★ Interest +{c.scoreBreakdown.interestBoost}
-                            </span>
-                          )}
-                          {c.scoreBreakdown?.gpaBoost > 0 && (
-                            <span
-                              style={{
-                                backgroundColor: '#f0f4f9',
-                                color: '#0070BA',
-                                border: '1px solid #d0e1fd',
-                                padding: '2px 6px',
-                                borderRadius: '3px',
-                                fontSize: '11px',
-                                fontWeight: 600,
-                              }}
-                              title={`Boost from GPA scaling: +${c.scoreBreakdown.gpaBoost} pts`}
-                            >
-                              ▲ GPA +{c.scoreBreakdown.gpaBoost}
-                            </span>
-                          )}
-                          {c.isRetake && (
-                            <span
-                              style={{
-                                backgroundColor: '#fce8e6',
-                                color: '#c5221f',
-                                border: '1px solid #fad2cf',
-                                padding: '2px 6px',
-                                borderRadius: '3px',
-                                fontSize: '11px',
-                                fontWeight: 700,
-                              }}
-                            >
-                              Retake Priority
-                            </span>
-                          )}
-                        </div>
-
-                        {/* High-contrast, theme-consistent reason block */}
-                        <div
-                          style={{
-                            backgroundColor: '#f4f7fa',
-                            border: '1px solid var(--line)',
-                            borderLeft: '4px solid var(--blue)',
-                            padding: '8px 10px',
-                            borderRadius: '4px',
-                            fontSize: '12.5px',
-                            color: '#1c2733',
-                            marginBottom: '10px',
-                            lineHeight: 1.45,
-                          }}
-                        >
-                          <b style={{ color: 'var(--blue-dark)' }}>Reason:</b> {c.reason}
-                        </div>
-                      </div>
-
-                      {/* US19 Feedback Buttons & Actions with clear, high-contrast buttons */}
-                      <div style={{ marginTop: 'auto', paddingTop: '8px', borderTop: '1px solid var(--line)' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-                          <span style={{ fontSize: '12px', color: '#1c2733', fontWeight: 600 }}>Rate:</span>
-                          <div style={{ display: 'flex', gap: '6px' }}>
-                            <button
-                              type="button"
-                              className={c.feedback === true ? 'btn btn-mini btn-primary' : 'btn btn-mini'}
-                              disabled={isBusy}
-                              title="Interested in taking this course"
-                              onClick={() => handleFeedback(c, true)}
-                              style={{ fontWeight: 600 }}
-                            >
-                              Interested
-                            </button>
-                            <button
-                              type="button"
-                              className={c.feedback === false ? 'btn btn-mini btn-danger' : 'btn btn-mini'}
-                              disabled={isBusy}
-                              title={c.isMandatory ? 'Mandatory courses cannot be hidden' : 'Not interested in taking this course'}
-                              onClick={() => handleFeedback(c, false)}
-                              style={{ fontWeight: 600 }}
-                            >
-                              Not interesting
-                            </button>
-                          </div>
-                        </div>
-
-                        <button
-                          className="btn btn-primary"
-                          style={{ width: '100%', padding: '5px 0', fontSize: '13px' }}
-                          onClick={() => handleOpenCourse(c)}
-                        >
-                          View & Select Section →
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
+                                Sections →
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-sm btn-danger"
+                                disabled={planLoading}
+                                onClick={() => handleRemovePlanCourse(c.code)}
+                              >
+                                Remove
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
               </div>
             )}
           </section>
 
-          {/* All Eligible Courses Section with Filters & Sorting */}
+          {/* Block 2: All Eligible & Recommended Courses (US16 & US19) */}
           <section className="card">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '8px' }}>
-              <div>
-                <h2 style={{ margin: 0, color: 'var(--blue-dark)' }}>All Eligible Courses for Next Registration</h2>
-                <p className="muted small" style={{ margin: '2px 0 0' }}>
-                  Browse every course where your completed prerequisites and academic status qualify you for enrollment.
-                </p>
+            <div className="card-head">
+              <div className="seg">
+                <button
+                  type="button"
+                  className={`seg-btn ${filterType === 'all' ? 'active' : ''}`}
+                  onClick={() => setFilterType('all')}
+                >
+                  All ({counts.all})
+                </button>
+                <button
+                  type="button"
+                  className={`seg-btn ${filterType === 'retake' ? 'active' : ''}`}
+                  onClick={() => setFilterType('retake')}
+                >
+                  Retakes ({counts.retake})
+                </button>
+                <button
+                  type="button"
+                  className={`seg-btn ${filterType === 'mandatory' ? 'active' : ''}`}
+                  onClick={() => setFilterType('mandatory')}
+                >
+                  Mandatory ({counts.mandatory})
+                </button>
+                <button
+                  type="button"
+                  className={`seg-btn ${filterType === 'elective' ? 'active' : ''}`}
+                  onClick={() => setFilterType('elective')}
+                >
+                  Elective ({counts.elective})
+                </button>
+                <button
+                  type="button"
+                  className={`seg-btn ${filterType === 'interested' ? 'active' : ''}`}
+                  onClick={() => setFilterType('interested')}
+                >
+                  Interested ({counts.interested})
+                </button>
               </div>
 
-              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                 <input
+                  className="inp"
                   type="text"
                   placeholder="Search code or title..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  style={{ padding: '5px 10px', fontSize: '13px', minWidth: 200 }}
+                  style={{ width: 220 }}
                 />
-
-                <div style={{ display: 'flex', gap: '4px', alignItems: 'center' }}>
-                  <span className="small muted" style={{ fontWeight: 600, fontSize: '12px' }}>Sort:</span>
-                  <select
-                    value={sortBy}
-                    onChange={(e) => setSortBy(e.target.value)}
-                    style={{ padding: '4px 8px', fontSize: '13px', borderRadius: '4px', border: '1px solid var(--line)' }}
-                  >
-                    <option value="score">Highest AI Score</option>
-                    <option value="semester">Semester (Earliest)</option>
-                    <option value="ects">ECTS Load</option>
-                    <option value="name">Course Name (A-Z)</option>
-                  </select>
-                </div>
+                <select
+                  className="sel"
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value)}
+                >
+                  <option value="score">Sort: Priority Score</option>
+                  <option value="semester">Sort: Earliest Semester</option>
+                  <option value="ects">Sort: ECTS Load</option>
+                  <option value="name">Sort: Name (A–Z)</option>
+                </select>
               </div>
             </div>
 
-            {/* Quick Filter Buttons / Tabs */}
-            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '14px', alignItems: 'center' }}>
-              <button
-                type="button"
-                className={filterType === 'all' ? 'btn btn-primary btn-mini' : 'btn btn-mini'}
-                onClick={() => setFilterType('all')}
-                style={{ fontWeight: 600 }}
-              >
-                All ({counts.all})
-              </button>
-              <button
-                type="button"
-                className={filterType === 'interested' ? 'btn btn-primary btn-mini' : 'btn btn-mini'}
-                onClick={() => setFilterType('interested')}
-                style={{ fontWeight: 600 }}
-              >
-                Interested ({counts.interested})
-              </button>
-              {counts.retake > 0 && (
-                <button
-                  type="button"
-                  className={filterType === 'retake' ? 'btn btn-danger btn-mini' : 'btn btn-mini'}
-                  onClick={() => setFilterType('retake')}
-                  style={{ fontWeight: 600 }}
-                >
-                  Retakes ({counts.retake})
-                </button>
-              )}
-              <button
-                type="button"
-                className={filterType === 'mandatory' ? 'btn btn-primary btn-mini' : 'btn btn-mini'}
-                onClick={() => setFilterType('mandatory')}
-                style={{ fontWeight: 600 }}
-              >
-                Mandatory ({counts.mandatory})
-              </button>
-              <button
-                type="button"
-                className={filterType === 'elective' ? 'btn btn-primary btn-mini' : 'btn btn-mini'}
-                onClick={() => setFilterType('elective')}
-                style={{ fontWeight: 600 }}
-              >
-                Electives ({counts.elective})
-              </button>
-            </div>
-
             {filteredCourses.length === 0 ? (
-              <p className="muted" style={{ textAlign: 'center', padding: '24px' }}>
-                No courses match the selected filters.
-              </p>
+              <div className="card-body" style={{ textAlign: 'center', padding: 28 }}>
+                <span className="t-meta">No eligible courses match the selected filter.</span>
+              </div>
             ) : (
-              <div style={{ overflowX: 'auto' }}>
+              <div className="tbl-wrap">
                 <table className="tbl">
                   <thead>
                     <tr>
-                      <th>Code</th>
+                      <th style={{ width: 115 }}>Course</th>
                       <th>Course Name</th>
-                      <th>Semester</th>
-                      <th>ECTS</th>
-                      <th>Type</th>
-                      <th>AI Score & Factors</th>
-                      <th>Recommendation Reason</th>
-                      <th>Feedback</th>
-                      <th>Action</th>
+                      <th style={{ width: 165 }}>Category</th>
+                      <th style={{ width: 70 }}>Sem</th>
+                      <th style={{ width: 65 }}>ECTS</th>
+                      <th>Why Recommended</th>
+                      <th style={{ width: 165 }}>Feedback</th>
+                      <th style={{ width: 130, textAlign: 'right' }}>Action</th>
                     </tr>
                   </thead>
                   <tbody>
                     {filteredCourses.map((c) => {
                       const courseKey = c.id || `${c.code}:${c.name}`;
                       const isBusy = !!feedbackLoading[courseKey];
+                      const isTopSet = recommendedCodeSet.has(courseKey);
                       return (
                         <tr key={courseKey}>
-                          <td><b className="code">{c.code}</b></td>
-                          <td><b style={{ color: '#1c2733' }}>{c.name}</b></td>
-                          <td className="c" style={{ color: '#1c2733' }}>Semester {c.semester}</td>
-                          <td className="c" style={{ color: '#00773c', fontWeight: 700 }}>{c.ects}</td>
-                          <td className="c">
-                            {c.isMandatory ? (
-                              <span
-                                style={{
-                                  backgroundColor: '#e8edf2',
-                                  color: 'var(--blue)',
-                                  border: '1px solid #b9c4cf',
-                                  padding: '2px 6px',
-                                  borderRadius: '3px',
-                                  fontSize: '11px',
-                                  fontWeight: 700,
-                                }}
-                              >
-                                Mandatory
-                              </span>
-                            ) : (
-                              <span
-                                style={{
-                                  backgroundColor: '#f4f7fa',
-                                  color: '#1c2733',
-                                  border: '1px solid var(--line)',
-                                  padding: '2px 6px',
-                                  borderRadius: '3px',
-                                  fontSize: '11px',
-                                  fontWeight: 600,
-                                }}
-                              >
-                                Elective
-                              </span>
-                            )}
-                          </td>
-                          <td className="c">
-                            <div style={{ fontWeight: 700, color: 'var(--blue-dark)', fontSize: '13px' }}>
-                              {c.score} pts
-                            </div>
-                            <div style={{ display: 'flex', gap: '3px', justifyContent: 'center', flexWrap: 'wrap', marginTop: '2px' }}>
-                              {c.scoreBreakdown?.interestBoost > 0 && (
-                                <span style={{ fontSize: '10px', color: '#00773c', fontWeight: 600, backgroundColor: '#e6f4ea', border: '1px solid #ceead6', padding: '1px 4px', borderRadius: '3px' }}>
-                                  +{c.scoreBreakdown.interestBoost} int
-                                </span>
+                          <td style={{ fontWeight: 500, color: 'var(--accent)' }}>{c.code}</td>
+                          <td style={{ fontWeight: 500 }}>{c.name}</td>
+                          <td>
+                            <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
+                              {c.isRetake ? (
+                                <span className="pill pill-err">Retake</span>
+                              ) : c.isMandatory ? (
+                                <span className="pill pill-accent">Mandatory</span>
+                              ) : (
+                                <span className="pill pill-neutral">Elective</span>
                               )}
-                              {c.scoreBreakdown?.gpaBoost > 0 && (
-                                <span style={{ fontSize: '10px', color: '#0070BA', fontWeight: 600, backgroundColor: '#f0f4f9', border: '1px solid #d0e1fd', padding: '1px 4px', borderRadius: '3px' }}>
-                                  +{c.scoreBreakdown.gpaBoost} gpa
-                                </span>
-                              )}
-                              {c.isRetake && (
-                                <span style={{ fontSize: '10px', color: '#c5221f', fontWeight: 700, backgroundColor: '#fce8e6', border: '1px solid #fad2cf', padding: '1px 4px', borderRadius: '3px' }}>
-                                  retake
-                                </span>
-                              )}
+                              {isTopSet && <span className="pill pill-ok">Recommended</span>}
                             </div>
                           </td>
-                          <td style={{ fontSize: '12.5px', color: '#1c2733', lineHeight: 1.4 }}>{c.reason}</td>
-                          <td className="c">
-                            <div style={{ display: 'flex', gap: '4px', justifyContent: 'center' }}>
+                          <td className="t-meta">Sem {c.semester}</td>
+                          <td>{c.ects}</td>
+                          <td>
+                            <div className="t-meta">{c.reason}</div>
+                            <div className="t-meta" style={{ marginTop: 2 }}>
+                              Priority score: <strong style={{ color: 'var(--text-primary)' }}>{c.score}</strong>
+                            </div>
+                          </td>
+                          <td>
+                            <div style={{ display: 'flex', gap: 5 }}>
                               <button
                                 type="button"
-                                className={c.feedback === true ? 'btn btn-mini btn-primary' : 'btn btn-mini'}
+                                className={`btn btn-sm ${c.feedback === true ? 'btn-primary' : ''}`}
                                 disabled={isBusy}
-                                title="Interested"
                                 onClick={() => handleFeedback(c, true)}
-                                style={{ padding: '2px 8px', fontSize: '11px', fontWeight: 600 }}
                               >
-                                Like
+                                Interested
                               </button>
                               <button
                                 type="button"
-                                className={c.feedback === false ? 'btn btn-mini btn-danger' : 'btn btn-mini'}
+                                className={`btn btn-sm ${c.feedback === false ? 'btn-danger' : ''}`}
                                 disabled={isBusy}
-                                title="Not interesting"
+                                title={
+                                  c.isMandatory
+                                    ? 'Mandatory courses cannot be hidden'
+                                    : 'Skip this elective'
+                                }
                                 onClick={() => handleFeedback(c, false)}
-                                style={{ padding: '2px 8px', fontSize: '11px', fontWeight: 600 }}
                               >
-                                Pass
+                                Skip
                               </button>
                             </div>
                           </td>
-                          <td className="c">
+                          <td style={{ textAlign: 'right' }}>
                             <button
-                              className="btn btn-primary btn-mini"
-                              style={{ padding: '3px 8px', fontSize: '12px' }}
+                              type="button"
+                              className="btn btn-sm btn-primary"
                               onClick={() => handleOpenCourse(c)}
                             >
-                              Choose
+                              Choose Sections
                             </button>
                           </td>
                         </tr>
@@ -1066,6 +669,6 @@ export default function RecommendationsPage() {
           </section>
         </>
       )}
-    </main>
+    </div>
   );
 }

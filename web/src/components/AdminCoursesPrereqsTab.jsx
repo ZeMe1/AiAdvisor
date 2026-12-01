@@ -4,18 +4,16 @@ import { useToast } from '../shared/ui/Toast.jsx';
 import ConfirmModal from '../shared/ui/ConfirmModal.jsx';
 import { clearRecommendationsCache } from '../pages/RecommendationsPage.jsx';
 
-const SDU = {
-  navy: '#002B49',
-  blue: '#0070BA',
-  green: '#00A859',
-  red: '#D9381E',
-  border: '#C9D4E0',
-  surface: '#F4F7FA',
-  text: '#1C2733',
-  subtext: '#2D3B4E',
-};
-
 const MIN_GRADE_OPTIONS = ['A', 'A-', 'B+', 'B', 'B-', 'C+', 'C', 'C-', 'D+', 'D'];
+
+const DAG_COLORS = {
+  accent: '#0F4C81',
+  accentSoft: '#EFF5FB',
+  coreq: '#16A34A',
+  border: '#CBD5E1',
+  textPrimary: '#111827',
+  textSecondary: '#64748B',
+};
 
 function truncateLabel(text, maxLen = 22) {
   const str = String(text || '').trim();
@@ -26,7 +24,13 @@ function truncateLabel(text, maxLen = 22) {
 function PrerequisiteDagSvg({ nodes = [], edges = [], focusedCode, onSelectNode }) {
   const layout = useMemo(() => {
     if (!nodes || nodes.length === 0) {
-      return { width: 640, height: 180, positionedNodes: [], nodeByCode: new Map(), levelHeaders: [] };
+      return {
+        width: 640,
+        height: 180,
+        positionedNodes: [],
+        nodeByCode: new Map(),
+        levelHeaders: [],
+      };
     }
 
     const columns = new Map();
@@ -38,13 +42,13 @@ function PrerequisiteDagSvg({ nodes = [], edges = [], focusedCode, onSelectNode 
       columns.get(lvl).push(n);
     }
 
-    const nodeW = 164;
+    const nodeW = 168;
     const nodeH = 56;
     const colGap = 92;
     const rowGap = 22;
     const padX = 28;
-    const padTop = 48;
-    const padBottom = 28;
+    const padTop = 46;
+    const padBottom = 26;
 
     let maxRowsInCol = 1;
     for (const list of columns.values()) {
@@ -52,7 +56,10 @@ function PrerequisiteDagSvg({ nodes = [], edges = [], focusedCode, onSelectNode 
     }
 
     const totalCols = maxLevel + 1;
-    const width = Math.max(680, padX * 2 + totalCols * nodeW + Math.max(0, totalCols - 1) * colGap);
+    const width = Math.max(
+      680,
+      padX * 2 + totalCols * nodeW + Math.max(0, totalCols - 1) * colGap
+    );
     const contentHeight = maxRowsInCol * nodeH + Math.max(0, maxRowsInCol - 1) * rowGap;
     const height = Math.max(220, padTop + contentHeight + padBottom);
 
@@ -66,7 +73,7 @@ function PrerequisiteDagSvg({ nodes = [], edges = [], focusedCode, onSelectNode 
       levelHeaders.push({
         level: lvl,
         x: x + nodeW / 2,
-        label: lvl === 0 ? 'Level 0 (Foundations)' : `Level ${lvl}`,
+        label: lvl === 0 ? 'Level 0 · Foundations' : `Level ${lvl}`,
       });
 
       const colTotalH = colNodes.length * nodeH + Math.max(0, colNodes.length - 1) * rowGap;
@@ -128,13 +135,12 @@ function PrerequisiteDagSvg({ nodes = [], edges = [], focusedCode, onSelectNode 
     return (
       <div
         style={{
-          padding: '1.5rem',
+          padding: 24,
           textAlign: 'center',
-          backgroundColor: SDU.surface,
-          border: `1px dashed ${SDU.border}`,
+          background: 'var(--bg-subtle)',
+          border: '1px solid var(--border)',
           borderRadius: 8,
-          color: SDU.navy,
-          fontWeight: 600,
+          color: 'var(--text-secondary)',
         }}
       >
         No prerequisite links match the current filter.
@@ -146,10 +152,10 @@ function PrerequisiteDagSvg({ nodes = [], edges = [], focusedCode, onSelectNode 
     <div
       style={{
         overflowX: 'auto',
-        backgroundColor: '#FFFFFF',
-        border: `1px solid ${SDU.border}`,
+        background: 'var(--bg-surface)',
+        border: '1px solid var(--border)',
         borderRadius: 8,
-        padding: '0.5rem',
+        padding: 8,
       }}
     >
       <svg
@@ -166,41 +172,39 @@ function PrerequisiteDagSvg({ nodes = [], edges = [], focusedCode, onSelectNode 
             viewBox="0 0 10 10"
             refX="9"
             refY="5"
-            markerWidth="7"
-            markerHeight="7"
+            markerWidth="6.5"
+            markerHeight="6.5"
             orient="auto-start-reverse"
           >
-            <path d="M 0 1 L 10 5 L 0 9 z" fill={SDU.blue} />
+            <path d="M 0 1 L 10 5 L 0 9 z" fill={DAG_COLORS.accent} />
           </marker>
           <marker
             id="dag-arrow-coreq"
             viewBox="0 0 10 10"
             refX="9"
             refY="5"
-            markerWidth="7"
-            markerHeight="7"
+            markerWidth="6.5"
+            markerHeight="6.5"
             orient="auto-start-reverse"
           >
-            <path d="M 0 1 L 10 5 L 0 9 z" fill={SDU.green} />
+            <path d="M 0 1 L 10 5 L 0 9 z" fill={DAG_COLORS.coreq} />
           </marker>
         </defs>
 
-        {/* Topological Level Column Headers */}
         {layout.levelHeaders.map((hdr) => (
           <text
             key={hdr.level}
             x={hdr.x}
-            y={24}
+            y={22}
             textAnchor="middle"
-            fontSize="11"
-            fontWeight="700"
-            fill={SDU.navy}
+            fontSize="11.5"
+            fontWeight="500"
+            fill={DAG_COLORS.textSecondary}
           >
             {hdr.label}
           </text>
         ))}
 
-        {/* Directed Edges */}
         {edges.map((edge) => {
           const src = layout.nodeByCode.get(edge.from);
           const dst = layout.nodeByCode.get(edge.to);
@@ -219,25 +223,25 @@ function PrerequisiteDagSvg({ nodes = [], edges = [], focusedCode, onSelectNode 
 
           const midX = (x1 + x2) / 2;
           const midY = (y1 + y2) / 2 - 6;
-          const strokeColor = isCoreq ? SDU.green : SDU.blue;
+          const strokeColor = isCoreq ? DAG_COLORS.coreq : DAG_COLORS.accent;
           const badgeLabel = isCoreq ? `coreq (${edge.minGrade})` : `min ${edge.minGrade}`;
 
           return (
-            <g key={`${edge.from}->${edge.to}`} opacity={isChainActive ? 1 : 0.2}>
+            <g key={`${edge.from}->${edge.to}`} opacity={isChainActive ? 1 : 0.22}>
               <path
                 d={d}
                 fill="none"
                 stroke={strokeColor}
-                strokeWidth={isChainActive && focusedCode ? 2.6 : 2}
+                strokeWidth={isChainActive && focusedCode ? 2.2 : 1.75}
                 strokeDasharray={isCoreq ? '6 4' : undefined}
                 markerEnd={isCoreq ? 'url(#dag-arrow-coreq)' : 'url(#dag-arrow-prereq)'}
               />
               <rect
-                x={midX - (isCoreq ? 34 : 24)}
+                x={midX - (isCoreq ? 35 : 25)}
                 y={midY - 9}
-                width={isCoreq ? 68 : 48}
+                width={isCoreq ? 70 : 50}
                 height={16}
-                rx={8}
+                rx={6}
                 fill="#FFFFFF"
                 stroke={strokeColor}
                 strokeWidth="1"
@@ -246,8 +250,8 @@ function PrerequisiteDagSvg({ nodes = [], edges = [], focusedCode, onSelectNode 
                 x={midX}
                 y={midY + 2}
                 textAnchor="middle"
-                fontSize="9.5"
-                fontWeight="700"
+                fontSize="10"
+                fontWeight="500"
                 fill={strokeColor}
               >
                 {badgeLabel}
@@ -256,12 +260,11 @@ function PrerequisiteDagSvg({ nodes = [], edges = [], focusedCode, onSelectNode 
           );
         })}
 
-        {/* Course Nodes */}
         {layout.positionedNodes.map((node) => {
           const isFocused = focusedCode === node.code;
           const isActive = !highlightedChain || highlightedChain.has(node.code);
-          const borderColor = isFocused ? SDU.blue : SDU.navy;
-          const fillBg = isFocused ? '#EBF5FF' : '#FFFFFF';
+          const borderColor = isFocused ? DAG_COLORS.accent : DAG_COLORS.border;
+          const fillBg = isFocused ? DAG_COLORS.accentSoft : '#FFFFFF';
 
           return (
             <g
@@ -277,16 +280,22 @@ function PrerequisiteDagSvg({ nodes = [], edges = [], focusedCode, onSelectNode 
                 rx={8}
                 fill={fillBg}
                 stroke={borderColor}
-                strokeWidth={isFocused ? 2.6 : 1.6}
+                strokeWidth={isFocused ? 2 : 1.25}
               />
-              <rect width={6} height={node.h} rx={3} fill={isFocused ? SDU.blue : SDU.navy} />
-              <text x={14} y={21} fontSize="12.5" fontWeight="800" fill={SDU.navy}>
+              <text x={12} y={22} fontSize="12.5" fontWeight="600" fill={DAG_COLORS.textPrimary}>
                 {node.code}
               </text>
-              <text x={node.w - 10} y={21} textAnchor="end" fontSize="10.5" fontWeight="700" fill={SDU.blue}>
+              <text
+                x={node.w - 10}
+                y={22}
+                textAnchor="end"
+                fontSize="11"
+                fontWeight="500"
+                fill={DAG_COLORS.accent}
+              >
                 {node.ects} ECTS
               </text>
-              <text x={14} y={40} fontSize="10.5" fontWeight="500" fill={SDU.subtext}>
+              <text x={12} y={40} fontSize="11" fontWeight="400" fill={DAG_COLORS.textSecondary}>
                 {truncateLabel(node.name, 22)}
               </text>
             </g>
@@ -300,9 +309,9 @@ function PrerequisiteDagSvg({ nodes = [], edges = [], focusedCode, onSelectNode 
 export default function AdminCoursesPrereqsTab() {
   const toast = useToast();
 
-  const [subTab, setSubTab] = useState('catalog'); // 'catalog' | 'prerequisites'
+  const [subTab, setSubTab] = useState('catalog');
 
-  // --- US6: Course Catalog state ---
+  // US6: Course Catalog state
   const [courses, setCourses] = useState([]);
   const [loadingCourses, setLoadingCourses] = useState(true);
   const [catalogSearch, setCatalogSearch] = useState('');
@@ -320,7 +329,7 @@ export default function AdminCoursesPrereqsTab() {
   const [editDescription, setEditDescription] = useState('');
   const [savingEdit, setSavingEdit] = useState(false);
 
-  // --- US7: Prerequisites & DAG state ---
+  // US7: Prerequisites & DAG state
   const [prereqData, setPrereqData] = useState({
     links: [],
     nodes: [],
@@ -532,200 +541,137 @@ export default function AdminCoursesPrereqsTab() {
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-      {/* Sub-navigation bar */}
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: '0.75rem',
-          padding: '0.85rem 1rem',
-          backgroundColor: SDU.surface,
-          border: `1px solid ${SDU.border}`,
-          borderRadius: 8,
-        }}
-      >
-        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+    <div className="stack-v">
+      <div className="page-head" style={{ marginBottom: 0 }}>
+        <h1 className="t-page">Courses &amp; Prerequisites</h1>
+        <div className="seg" role="tablist" aria-label="Courses and Prerequisites Views">
           <button
             type="button"
-            className={subTab === 'catalog' ? 'btn btn-primary' : 'btn'}
+            className={`seg-btn${subTab === 'catalog' ? ' active' : ''}`}
             onClick={() => setSubTab('catalog')}
           >
             Course Catalog ({courses.length})
           </button>
           <button
             type="button"
-            className={subTab === 'prerequisites' ? 'btn btn-primary' : 'btn'}
+            className={`seg-btn${subTab === 'prerequisites' ? ' active' : ''}`}
             onClick={() => setSubTab('prerequisites')}
           >
-            Prerequisites & Dependency Graph ({prereqData.stats.totalLinks})
+            Prerequisites &amp; DAG ({prereqData.stats.totalLinks})
           </button>
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <span
-            style={{
-              backgroundColor: SDU.navy,
-              color: '#FFFFFF',
-              fontSize: '11px',
-              fontWeight: 700,
-              padding: '4px 10px',
-              borderRadius: 999,
-            }}
-          >
-            ECTS Standard · Instant Cache Sync
-          </span>
         </div>
       </div>
 
-      {/* ==================== SECTION 1: COURSE CATALOG (US6) ==================== */}
       {subTab === 'catalog' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-          {/* Add Course Form */}
-          <div
-            style={{
-              backgroundColor: '#FFFFFF',
-              border: `1px solid ${SDU.border}`,
-              borderTop: `3px solid ${SDU.blue}`,
-              borderRadius: 8,
-              padding: '1rem 1.15rem',
-            }}
-          >
-            <h3 style={{ margin: '0 0 0.75rem 0', fontSize: '16px', color: SDU.navy }}>
-              Add New Course to Catalog
-            </h3>
+        <div className="stack-v">
+          <section className="card">
+            <div className="card-head">
+              <h2 className="t-card-title">Add New Course to Catalog</h2>
+              <span className="pill pill-neutral">ECTS Standard · Instant Cache Sync</span>
+            </div>
+            <div className="card-body">
+              {catalogError && (
+                <div role="alert" className="alert alert-err" style={{ marginBottom: 14 }}>
+                  <span>{catalogError}</span>
+                </div>
+              )}
 
-            {catalogError && (
-              <div
-                role="alert"
+              <form
+                onSubmit={handleCreateCourse}
                 style={{
-                  backgroundColor: '#FDE8E8',
-                  color: SDU.red,
-                  border: `1px solid ${SDU.red}`,
-                  borderRadius: 6,
-                  padding: '0.65rem 0.85rem',
-                  marginBottom: '0.85rem',
-                  fontSize: '13px',
-                  fontWeight: 700,
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
+                  gap: 12,
+                  alignItems: 'end',
                 }}
               >
-                ⚠ {catalogError}
-              </div>
-            )}
+                <div>
+                  <label className="t-label">Course Code *</label>
+                  <input
+                    type="text"
+                    className="inp"
+                    placeholder="e.g. CS 205"
+                    value={newCode}
+                    onChange={(e) => {
+                      setNewCode(e.target.value);
+                      if (catalogError) setCatalogError('');
+                    }}
+                    style={{ width: '100%' }}
+                    required
+                  />
+                </div>
 
-            <form
-              onSubmit={handleCreateCourse}
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-                gap: '0.75rem',
-                alignItems: 'end',
-              }}
-            >
-              <div>
-                <label
-                  style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: SDU.navy, marginBottom: 4 }}
-                >
-                  Course Code *
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. CS 205"
-                  value={newCode}
-                  onChange={(e) => {
-                    setNewCode(e.target.value);
-                    if (catalogError) setCatalogError('');
+                <div style={{ gridColumn: 'span 2' }}>
+                  <label className="t-label">Course Title *</label>
+                  <input
+                    type="text"
+                    className="inp"
+                    placeholder="e.g. Systems Programming"
+                    value={newName}
+                    onChange={(e) => setNewName(e.target.value)}
+                    style={{ width: '100%' }}
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="t-label">ECTS Credits *</label>
+                  <input
+                    type="number"
+                    className="inp"
+                    min={0}
+                    max={30}
+                    value={newEcts}
+                    onChange={(e) => setNewEcts(e.target.value)}
+                    style={{ width: '100%' }}
+                    required
+                  />
+                </div>
+
+                <div
+                  style={{
+                    gridColumn: '1 / -1',
+                    display: 'flex',
+                    gap: 10,
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
                   }}
-                  style={{ width: '100%' }}
-                  required
-                />
-              </div>
-
-              <div style={{ gridColumn: 'span 2' }}>
-                <label
-                  style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: SDU.navy, marginBottom: 4 }}
                 >
-                  Course Title *
-                </label>
+                  <input
+                    type="text"
+                    className="inp"
+                    placeholder="Course description (topics, learning outcomes, syllabus summary)..."
+                    value={newDescription}
+                    onChange={(e) => setNewDescription(e.target.value)}
+                    style={{ flex: '1 1 320px' }}
+                  />
+                  <button
+                    type="submit"
+                    className="btn btn-primary"
+                    disabled={creatingCourse || !newCode.trim() || !newName.trim()}
+                  >
+                    {creatingCourse ? 'Adding...' : 'Add Course'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </section>
+
+          <section className="card">
+            <div className="card-head">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: '1 1 280px' }}>
                 <input
                   type="text"
-                  placeholder="e.g. Systems Programming"
-                  value={newName}
-                  onChange={(e) => setNewName(e.target.value)}
-                  style={{ width: '100%' }}
-                  required
-                />
-              </div>
-
-              <div>
-                <label
-                  style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: SDU.navy, marginBottom: 4 }}
-                >
-                  ECTS Credits *
-                </label>
-                <input
-                  type="number"
-                  min={0}
-                  max={30}
-                  value={newEcts}
-                  onChange={(e) => setNewEcts(e.target.value)}
-                  style={{ width: '100%' }}
-                  required
-                />
-              </div>
-
-              <div style={{ gridColumn: '1 / -1', display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'center' }}>
-                <input
-                  type="text"
-                  placeholder="Course description (topics, learning outcomes, syllabus summary)..."
-                  value={newDescription}
-                  onChange={(e) => setNewDescription(e.target.value)}
-                  style={{ flex: '1 1 320px' }}
-                />
-                <button
-                  type="submit"
-                  className="btn btn-primary"
-                  disabled={creatingCourse || !newCode.trim() || !newName.trim()}
-                >
-                  {creatingCourse ? 'Adding...' : 'Add Course'}
-                </button>
-              </div>
-            </form>
-          </div>
-
-          {/* Search & Catalog Table */}
-          <div
-            style={{
-              backgroundColor: '#FFFFFF',
-              border: `1px solid ${SDU.border}`,
-              borderRadius: 8,
-              padding: '1rem 1.15rem',
-            }}
-          >
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                flexWrap: 'wrap',
-                gap: '0.75rem',
-                marginBottom: '0.9rem',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flex: '1 1 320px' }}>
-                <input
-                  type="text"
+                  className="inp"
                   placeholder="Search by course code, title or description..."
                   value={catalogSearch}
                   onChange={(e) => setCatalogSearch(e.target.value)}
-                  style={{ width: '100%', maxWidth: 420 }}
+                  style={{ width: '100%', maxWidth: 400 }}
                 />
                 {catalogSearch && (
                   <button
                     type="button"
-                    className="btn btn-mini"
+                    className="btn btn-sm"
                     onClick={() => setCatalogSearch('')}
                   >
                     Reset
@@ -733,31 +679,21 @@ export default function AdminCoursesPrereqsTab() {
                 )}
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                <span
-                  style={{
-                    fontSize: '12px',
-                    fontWeight: 700,
-                    color: SDU.navy,
-                    backgroundColor: SDU.surface,
-                    border: `1px solid ${SDU.border}`,
-                    padding: '4px 10px',
-                    borderRadius: 6,
-                  }}
-                >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <span className="pill pill-neutral">
                   Total Courses: {filteredCatalogCourses.length}
                   {catalogSearch ? ` / ${courses.length}` : ''}
                 </span>
-                <button type="button" className="btn btn-mini" onClick={loadCourses}>
+                <button type="button" className="btn btn-sm" onClick={loadCourses}>
                   Refresh
                 </button>
               </div>
             </div>
 
             {loadingCourses ? (
-              <p style={{ color: SDU.navy, fontWeight: 600 }}>Loading course catalog...</p>
+              <div className="card-body t-meta">Loading course catalog...</div>
             ) : (
-              <div style={{ overflowX: 'auto' }}>
+              <div className="tbl-wrap">
                 <table className="tbl">
                   <thead>
                     <tr>
@@ -765,13 +701,16 @@ export default function AdminCoursesPrereqsTab() {
                       <th>Course Title</th>
                       <th>ECTS</th>
                       <th>Description</th>
-                      <th>Actions</th>
+                      <th style={{ textAlign: 'right' }}>Actions</th>
                     </tr>
                   </thead>
                   <tbody>
                     {filteredCatalogCourses.length === 0 && (
                       <tr>
-                        <td colSpan="5" className="c" style={{ padding: '1.25rem', color: SDU.navy, fontWeight: 600 }}>
+                        <td
+                          colSpan="5"
+                          style={{ textAlign: 'center', padding: 24, color: 'var(--text-secondary)' }}
+                        >
                           No courses found matching your search.
                         </td>
                       </tr>
@@ -780,68 +719,57 @@ export default function AdminCoursesPrereqsTab() {
                       const isEditing = editingCode === course.code;
                       return (
                         <tr key={course.code}>
-                          <td style={{ whiteSpace: 'nowrap' }}>
-                            <b className="code" style={{ color: SDU.navy }}>{course.code}</b>
+                          <td style={{ whiteSpace: 'nowrap', fontWeight: 500, color: 'var(--accent)' }}>
+                            {course.code}
                           </td>
                           <td style={{ minWidth: 200 }}>
                             {isEditing ? (
                               <input
                                 type="text"
+                                className="inp"
                                 value={editName}
                                 onChange={(e) => setEditName(e.target.value)}
                                 style={{ width: '100%' }}
                               />
                             ) : (
-                              <span style={{ fontWeight: 600, color: SDU.text }}>{course.name}</span>
+                              <span style={{ fontWeight: 500 }}>{course.name}</span>
                             )}
                           </td>
-                          <td style={{ width: 85, whiteSpace: 'nowrap' }}>
+                          <td style={{ width: 100, whiteSpace: 'nowrap' }}>
                             {isEditing ? (
                               <input
                                 type="number"
+                                className="inp"
                                 min={0}
                                 max={30}
                                 value={editEcts}
                                 onChange={(e) => setEditEcts(e.target.value)}
-                                style={{ width: 68 }}
+                                style={{ width: 72 }}
                               />
                             ) : (
-                              <span
-                                style={{
-                                  display: 'inline-block',
-                                  backgroundColor: '#EBF5FF',
-                                  color: SDU.blue,
-                                  fontWeight: 700,
-                                  fontSize: '12px',
-                                  padding: '2px 8px',
-                                  borderRadius: 999,
-                                }}
-                              >
-                                {course.ects} ECTS
-                              </span>
+                              <span className="pill pill-accent">{course.ects} ECTS</span>
                             )}
                           </td>
                           <td>
                             {isEditing ? (
                               <input
                                 type="text"
+                                className="inp"
                                 value={editDescription}
                                 onChange={(e) => setEditDescription(e.target.value)}
                                 placeholder="Course description..."
                                 style={{ width: '100%' }}
                               />
                             ) : (
-                              <span style={{ fontSize: '13px', color: SDU.subtext }}>
-                                {course.description || '—'}
-                              </span>
+                              <span className="t-meta">{course.description || '—'}</span>
                             )}
                           </td>
-                          <td style={{ whiteSpace: 'nowrap' }}>
+                          <td style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>
                             {isEditing ? (
-                              <div style={{ display: 'flex', gap: '0.4rem' }}>
+                              <div style={{ display: 'inline-flex', gap: 6 }}>
                                 <button
                                   type="button"
-                                  className="btn btn-primary btn-mini"
+                                  className="btn btn-sm btn-primary"
                                   disabled={savingEdit}
                                   onClick={() => handleSaveCourseEdit(course.code)}
                                 >
@@ -849,7 +777,7 @@ export default function AdminCoursesPrereqsTab() {
                                 </button>
                                 <button
                                   type="button"
-                                  className="btn btn-mini"
+                                  className="btn btn-sm"
                                   disabled={savingEdit}
                                   onClick={() => setEditingCode(null)}
                                 >
@@ -857,17 +785,17 @@ export default function AdminCoursesPrereqsTab() {
                                 </button>
                               </div>
                             ) : (
-                              <div style={{ display: 'flex', gap: '0.4rem' }}>
+                              <div style={{ display: 'inline-flex', gap: 6 }}>
                                 <button
                                   type="button"
-                                  className="btn btn-mini"
+                                  className="btn btn-sm"
                                   onClick={() => startEditCourse(course)}
                                 >
                                   Edit
                                 </button>
                                 <button
                                   type="button"
-                                  className="btn btn-mini"
+                                  className="btn btn-sm"
                                   onClick={() => {
                                     setTargetCourseCode(course.code);
                                     setSubTab('prerequisites');
@@ -886,339 +814,263 @@ export default function AdminCoursesPrereqsTab() {
                 </table>
               </div>
             )}
-          </div>
+          </section>
         </div>
       )}
 
-      {/* ==================== SECTION 2: PREREQUISITES & DAG (US7) ==================== */}
       {subTab === 'prerequisites' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-          {/* Stats Strip */}
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))',
-              gap: '0.75rem',
-            }}
-          >
-            <div
-              style={{
-                backgroundColor: '#FFFFFF',
-                border: `1px solid ${SDU.border}`,
-                borderLeft: `4px solid ${SDU.navy}`,
-                borderRadius: 8,
-                padding: '0.75rem 0.95rem',
-              }}
-            >
-              <div style={{ fontSize: '11px', fontWeight: 700, color: SDU.navy, textTransform: 'uppercase' }}>
-                Total Rules
-              </div>
-              <div style={{ fontSize: '22px', fontWeight: 800, color: SDU.navy }}>
+        <div className="stack-v">
+          <div className="kpi-grid-4">
+            <div className="card" style={{ padding: '14px 16px' }}>
+              <div className="t-meta">Total Rules</div>
+              <div className="t-kpi" style={{ marginTop: 4 }}>
                 {prereqData.stats.totalLinks}
               </div>
             </div>
-
-            <div
-              style={{
-                backgroundColor: '#FFFFFF',
-                border: `1px solid ${SDU.border}`,
-                borderLeft: `4px solid ${SDU.blue}`,
-                borderRadius: 8,
-                padding: '0.75rem 0.95rem',
-              }}
-            >
-              <div style={{ fontSize: '11px', fontWeight: 700, color: SDU.blue, textTransform: 'uppercase' }}>
-                Prerequisites
-              </div>
-              <div style={{ fontSize: '22px', fontWeight: 800, color: SDU.navy }}>
+            <div className="card" style={{ padding: '14px 16px' }}>
+              <div className="t-meta">Prerequisites</div>
+              <div className="t-kpi" style={{ marginTop: 4 }}>
                 {prereqData.stats.prerequisiteCount}
               </div>
             </div>
-
-            <div
-              style={{
-                backgroundColor: '#FFFFFF',
-                border: `1px solid ${SDU.border}`,
-                borderLeft: `4px solid ${SDU.green}`,
-                borderRadius: 8,
-                padding: '0.75rem 0.95rem',
-              }}
-            >
-              <div style={{ fontSize: '11px', fontWeight: 700, color: SDU.green, textTransform: 'uppercase' }}>
-                Corequisites
-              </div>
-              <div style={{ fontSize: '22px', fontWeight: 800, color: SDU.navy }}>
+            <div className="card" style={{ padding: '14px 16px' }}>
+              <div className="t-meta">Corequisites</div>
+              <div className="t-kpi" style={{ marginTop: 4 }}>
                 {prereqData.stats.corequisiteCount}
               </div>
             </div>
-
-            <div
-              style={{
-                backgroundColor: '#FFFFFF',
-                border: `1px solid ${SDU.border}`,
-                borderLeft: `4px solid ${prereqData.stats.isDagValid ? SDU.green : SDU.red}`,
-                borderRadius: 8,
-                padding: '0.75rem 0.95rem',
-              }}
-            >
-              <div style={{ fontSize: '11px', fontWeight: 700, color: SDU.navy, textTransform: 'uppercase' }}>
-                DAG Integrity
-              </div>
-              <div
-                style={{
-                  fontSize: '15px',
-                  fontWeight: 800,
-                  color: prereqData.stats.isDagValid ? SDU.green : SDU.red,
-                  marginTop: 4,
-                }}
-              >
-                {prereqData.stats.isDagValid ? 'Acyclic DAG Valid ✓' : 'Cycle Warning'}
+            <div className="card" style={{ padding: '14px 16px' }}>
+              <div className="t-meta">DAG Integrity</div>
+              <div style={{ marginTop: 8 }}>
+                {prereqData.stats.isDagValid ? (
+                  <span className="pill pill-ok">Acyclic DAG Valid</span>
+                ) : (
+                  <span className="pill pill-err">Cycle Warning</span>
+                )}
               </div>
             </div>
           </div>
 
-          {/* Add Prerequisite / Corequisite Link Form */}
-          <div
-            style={{
-              backgroundColor: '#FFFFFF',
-              border: `1px solid ${SDU.border}`,
-              borderTop: `3px solid ${SDU.blue}`,
-              borderRadius: 8,
-              padding: '1rem 1.15rem',
-            }}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.75rem' }}>
-              <h3 style={{ margin: 0, fontSize: '16px', color: SDU.navy }}>
-                Add Prerequisite / Corequisite Rule
-              </h3>
-              <span style={{ fontSize: '12px', fontWeight: 600, color: SDU.subtext }}>
+          <section className="card">
+            <div className="card-head">
+              <h2 className="t-card-title">Add Prerequisite / Corequisite Rule</h2>
+              <span className="t-meta">
                 Approved student study plans remain unaffected by rule updates
               </span>
             </div>
+            <div className="card-body">
+              {prereqError && (
+                <div role="alert" className="alert alert-err" style={{ marginBottom: 14 }}>
+                  <span>{prereqError}</span>
+                </div>
+              )}
 
-            {prereqError && (
-              <div
-                role="alert"
+              <form
+                onSubmit={handleAddPrerequisite}
                 style={{
-                  backgroundColor: '#FDE8E8',
-                  color: SDU.red,
-                  border: `1px solid ${SDU.red}`,
-                  borderRadius: 6,
-                  padding: '0.7rem 0.9rem',
-                  marginBottom: '0.9rem',
-                  fontSize: '13px',
-                  fontWeight: 700,
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))',
+                  gap: 12,
+                  alignItems: 'end',
                 }}
               >
-                ⚠ {prereqError}
-              </div>
-            )}
+                <div>
+                  <label className="t-label">Target Course (Dependent)</label>
+                  <select
+                    className="sel"
+                    value={targetCourseCode}
+                    onChange={(e) => {
+                      setTargetCourseCode(e.target.value);
+                      if (prereqError) setPrereqError('');
+                    }}
+                    style={{ width: '100%' }}
+                  >
+                    <option value="">Select target course...</option>
+                    {courses.map((c) => (
+                      <option key={c.code} value={c.code}>
+                        {c.code} — {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-            <form
-              onSubmit={handleAddPrerequisite}
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))',
-                gap: '0.75rem',
-                alignItems: 'end',
-              }}
-            >
-              <div>
-                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: SDU.navy, marginBottom: 4 }}>
-                  Target Course (Dependent)
-                </label>
-                <select
-                  value={targetCourseCode}
-                  onChange={(e) => {
-                    setTargetCourseCode(e.target.value);
-                    if (prereqError) setPrereqError('');
-                  }}
-                  style={{ width: '100%', padding: '0.48rem' }}
-                >
-                  <option value="">Select target course...</option>
-                  {courses.map((c) => (
-                    <option key={c.code} value={c.code}>
-                      {c.code} — {c.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
+                <div>
+                  <label className="t-label">Required Course</label>
+                  <select
+                    className="sel"
+                    value={requiredCourseCode}
+                    onChange={(e) => {
+                      setRequiredCourseCode(e.target.value);
+                      if (prereqError) setPrereqError('');
+                    }}
+                    style={{ width: '100%' }}
+                  >
+                    <option value="">Select required course...</option>
+                    {courses.map((c) => (
+                      <option key={c.code} value={c.code}>
+                        {c.code} — {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-              <div>
-                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: SDU.navy, marginBottom: 4 }}>
-                  Required Course
-                </label>
-                <select
-                  value={requiredCourseCode}
-                  onChange={(e) => {
-                    setRequiredCourseCode(e.target.value);
-                    if (prereqError) setPrereqError('');
-                  }}
-                  style={{ width: '100%', padding: '0.48rem' }}
-                >
-                  <option value="">Select required course...</option>
-                  {courses.map((c) => (
-                    <option key={c.code} value={c.code}>
-                      {c.code} — {c.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
+                <div>
+                  <label className="t-label">Min Grade</label>
+                  <select
+                    className="sel"
+                    value={minGrade}
+                    onChange={(e) => setMinGrade(e.target.value)}
+                    style={{ width: '100%' }}
+                  >
+                    {MIN_GRADE_OPTIONS.map((g) => (
+                      <option key={g} value={g}>
+                        {g}
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-              <div>
-                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: SDU.navy, marginBottom: 4 }}>
-                  Min Grade
-                </label>
-                <select
-                  value={minGrade}
-                  onChange={(e) => setMinGrade(e.target.value)}
-                  style={{ width: '100%', padding: '0.48rem' }}
-                >
-                  {MIN_GRADE_OPTIONS.map((g) => (
-                    <option key={g} value={g}>
-                      {g}
-                    </option>
-                  ))}
-                </select>
-              </div>
+                <div>
+                  <label className="t-label">Link Type</label>
+                  <select
+                    className="sel"
+                    value={linkType}
+                    onChange={(e) => setLinkType(e.target.value)}
+                    style={{ width: '100%' }}
+                  >
+                    <option value="prerequisite">Prerequisite (Must Pass Before)</option>
+                    <option value="corequisite">Corequisite (Same Semester Allowed)</option>
+                  </select>
+                </div>
 
-              <div>
-                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: SDU.navy, marginBottom: 4 }}>
-                  Link Type
-                </label>
-                <select
-                  value={linkType}
-                  onChange={(e) => setLinkType(e.target.value)}
-                  style={{ width: '100%', padding: '0.48rem' }}
-                >
-                  <option value="prerequisite">Prerequisite (Must Pass Before)</option>
-                  <option value="corequisite">Corequisite (Same Semester Allowed)</option>
-                </select>
-              </div>
+                <div>
+                  <button
+                    type="submit"
+                    className="btn btn-primary"
+                    disabled={savingPrereq || !targetCourseCode || !requiredCourseCode}
+                    style={{ width: '100%' }}
+                  >
+                    {savingPrereq ? 'Saving...' : 'Save Link'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </section>
 
+          <section className="card">
+            <div className="card-head">
               <div>
-                <button
-                  type="submit"
-                  className="btn btn-primary"
-                  disabled={savingPrereq || !targetCourseCode || !requiredCourseCode}
-                  style={{ width: '100%' }}
-                >
-                  {savingPrereq ? 'Saving...' : 'Save Link'}
-                </button>
-              </div>
-            </form>
-          </div>
-
-          {/* Interactive SVG DAG Visualization */}
-          <div
-            style={{
-              backgroundColor: '#FFFFFF',
-              border: `1px solid ${SDU.border}`,
-              borderRadius: 8,
-              padding: '1rem 1.15rem',
-            }}
-          >
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                flexWrap: 'wrap',
-                gap: '0.75rem',
-                marginBottom: '0.85rem',
-              }}
-            >
-              <div>
-                <h3 style={{ margin: 0, fontSize: '16px', color: SDU.navy }}>
-                  Interactive Prerequisite Dependency Graph (DAG)
-                </h3>
-                <div style={{ fontSize: '12px', color: SDU.subtext, marginTop: 2 }}>
-                  Click any course node to highlight its full upstream & downstream dependency chain.
+                <h2 className="t-card-title">Interactive Prerequisite Dependency Graph (DAG)</h2>
+                <div className="t-meta" style={{ marginTop: 2 }}>
+                  Click any course node to highlight its upstream and downstream dependency chain.
                 </div>
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '12px', fontWeight: 700, color: SDU.blue }}>
-                  <span style={{ width: 18, height: 3, backgroundColor: SDU.blue, display: 'inline-block' }} />
+              <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+                <span
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    fontSize: 12,
+                    fontWeight: 500,
+                    color: 'var(--accent)',
+                  }}
+                >
+                  <span
+                    style={{
+                      width: 18,
+                      height: 2,
+                      background: 'var(--accent)',
+                      display: 'inline-block',
+                    }}
+                  />
                   Prerequisite
                 </span>
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '12px', fontWeight: 700, color: SDU.green }}>
-                  <span style={{ width: 18, height: 0, borderTop: `3px dashed ${SDU.green}`, display: 'inline-block' }} />
+                <span
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    fontSize: 12,
+                    fontWeight: 500,
+                    color: 'var(--ok-text)',
+                  }}
+                >
+                  <span
+                    style={{
+                      width: 18,
+                      height: 0,
+                      borderTop: '2px dashed var(--ok-dot)',
+                      display: 'inline-block',
+                    }}
+                  />
                   Corequisite
                 </span>
               </div>
             </div>
 
-            <form
-              onSubmit={handleApplyGraphSearch}
-              style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.85rem', alignItems: 'center' }}
-            >
-              <input
-                type="text"
-                placeholder="Filter graph chain by course code or title (e.g. CS 201)..."
-                value={graphSearch}
-                onChange={(e) => setGraphSearch(e.target.value)}
-                style={{ flex: '1 1 260px', maxWidth: 420 }}
-              />
-              <button type="submit" className="btn btn-primary btn-mini">
-                Filter Graph
-              </button>
-              {(graphSearch || focusedGraphCode) && (
-                <button
-                  type="button"
-                  className="btn btn-mini"
-                  onClick={() => {
-                    setGraphSearch('');
-                    setFocusedGraphCode(null);
-                    loadPrerequisites('');
-                  }}
-                >
-                  Reset View
+            <div className="card-body">
+              <form
+                onSubmit={handleApplyGraphSearch}
+                style={{
+                  display: 'flex',
+                  gap: 8,
+                  flexWrap: 'wrap',
+                  marginBottom: 14,
+                  alignItems: 'center',
+                }}
+              >
+                <input
+                  type="text"
+                  className="inp"
+                  placeholder="Filter graph chain by course code or title (e.g. CS 201)..."
+                  value={graphSearch}
+                  onChange={(e) => setGraphSearch(e.target.value)}
+                  style={{ flex: '1 1 260px', maxWidth: 420 }}
+                />
+                <button type="submit" className="btn btn-sm btn-primary">
+                  Filter Graph
                 </button>
+                {(graphSearch || focusedGraphCode) && (
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => {
+                      setGraphSearch('');
+                      setFocusedGraphCode(null);
+                      loadPrerequisites('');
+                    }}
+                  >
+                    Reset View
+                  </button>
+                )}
+                {focusedGraphCode && (
+                  <span className="pill pill-accent">Focused Chain: {focusedGraphCode}</span>
+                )}
+              </form>
+
+              {loadingPrereqs ? (
+                <div className="t-meta">Loading dependency graph...</div>
+              ) : (
+                <PrerequisiteDagSvg
+                  nodes={prereqData.nodes}
+                  edges={prereqData.edges}
+                  focusedCode={focusedGraphCode}
+                  onSelectNode={setFocusedGraphCode}
+                />
               )}
-              {focusedGraphCode && (
-                <span
-                  style={{
-                    backgroundColor: '#EBF5FF',
-                    color: SDU.navy,
-                    border: `1px solid ${SDU.blue}`,
-                    fontSize: '12px',
-                    fontWeight: 700,
-                    padding: '3px 9px',
-                    borderRadius: 999,
-                  }}
-                >
-                  Focused Chain: {focusedGraphCode}
-                </span>
-              )}
-            </form>
+            </div>
+          </section>
 
-            {loadingPrereqs ? (
-              <p style={{ color: SDU.navy, fontWeight: 600 }}>Loading dependency graph...</p>
-            ) : (
-              <PrerequisiteDagSvg
-                nodes={prereqData.nodes}
-                edges={prereqData.edges}
-                focusedCode={focusedGraphCode}
-                onSelectNode={setFocusedGraphCode}
-              />
-            )}
-          </div>
+          <section className="card">
+            <div className="card-head">
+              <h2 className="t-card-title">
+                Defined Prerequisite &amp; Corequisite Links ({prereqData.links.length})
+              </h2>
+            </div>
 
-          {/* Prerequisite Links Table */}
-          <div
-            style={{
-              backgroundColor: '#FFFFFF',
-              border: `1px solid ${SDU.border}`,
-              borderRadius: 8,
-              padding: '1rem 1.15rem',
-            }}
-          >
-            <h3 style={{ margin: '0 0 0.75rem 0', fontSize: '16px', color: SDU.navy }}>
-              Defined Prerequisite & Corequisite Links ({prereqData.links.length})
-            </h3>
-
-            <div style={{ overflowX: 'auto' }}>
+            <div className="tbl-wrap">
               <table className="tbl">
                 <thead>
                   <tr>
@@ -1226,13 +1078,16 @@ export default function AdminCoursesPrereqsTab() {
                     <th>Required Course</th>
                     <th>Type</th>
                     <th>Min Grade</th>
-                    <th>Actions</th>
+                    <th style={{ textAlign: 'right' }}>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
                   {prereqData.links.length === 0 && (
                     <tr>
-                      <td colSpan="5" className="c" style={{ padding: '1.2rem', color: SDU.navy, fontWeight: 600 }}>
+                      <td
+                        colSpan="5"
+                        style={{ textAlign: 'center', padding: 24, color: 'var(--text-secondary)' }}
+                      >
                         No prerequisite rules found.
                       </td>
                     </tr>
@@ -1242,55 +1097,37 @@ export default function AdminCoursesPrereqsTab() {
                     return (
                       <tr key={`${link.courseCode}->${link.prereqCode}`}>
                         <td>
-                          <b className="code" style={{ color: SDU.navy }}>{link.courseCode}</b>{' '}
-                          <span style={{ fontSize: '13px', color: SDU.text }}>{link.courseName}</span>
+                          <span style={{ fontWeight: 500, color: 'var(--accent)' }}>
+                            {link.courseCode}
+                          </span>{' '}
+                          <span>{link.courseName}</span>
                         </td>
                         <td>
-                          <b className="code" style={{ color: SDU.navy }}>{link.prereqCode}</b>{' '}
-                          <span style={{ fontSize: '13px', color: SDU.text }}>{link.prereqName}</span>
+                          <span style={{ fontWeight: 500, color: 'var(--accent)' }}>
+                            {link.prereqCode}
+                          </span>{' '}
+                          <span>{link.prereqName}</span>
                         </td>
                         <td>
-                          <span
-                            style={{
-                              backgroundColor: isCoreq ? '#E6F7EF' : '#EBF5FF',
-                              color: isCoreq ? SDU.green : SDU.blue,
-                              border: `1px solid ${isCoreq ? SDU.green : SDU.blue}`,
-                              fontSize: '11px',
-                              fontWeight: 700,
-                              padding: '2px 8px',
-                              borderRadius: 999,
-                              textTransform: 'capitalize',
-                            }}
-                          >
-                            {link.type}
+                          <span className={`pill ${isCoreq ? 'pill-ok' : 'pill-accent'}`}>
+                            {isCoreq ? 'Corequisite' : 'Prerequisite'}
                           </span>
                         </td>
                         <td>
-                          <span
-                            style={{
-                              backgroundColor: SDU.navy,
-                              color: '#FFFFFF',
-                              fontSize: '11px',
-                              fontWeight: 700,
-                              padding: '2px 8px',
-                              borderRadius: 6,
-                            }}
-                          >
-                            {link.minGrade}
-                          </span>
+                          <span className="pill pill-neutral">{link.minGrade}</span>
                         </td>
-                        <td style={{ whiteSpace: 'nowrap' }}>
-                          <div style={{ display: 'flex', gap: '0.4rem' }}>
+                        <td style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>
+                          <div style={{ display: 'inline-flex', gap: 6 }}>
                             <button
                               type="button"
-                              className="btn btn-mini"
+                              className="btn btn-sm"
                               onClick={() => setFocusedGraphCode(link.courseCode)}
                             >
                               Highlight
                             </button>
                             <button
                               type="button"
-                              className="btn btn-danger btn-mini"
+                              className="btn btn-sm btn-danger"
                               onClick={() => promptRemovePrerequisite(link)}
                             >
                               Remove
@@ -1303,7 +1140,7 @@ export default function AdminCoursesPrereqsTab() {
                 </tbody>
               </table>
             </div>
-          </div>
+          </section>
         </div>
       )}
 

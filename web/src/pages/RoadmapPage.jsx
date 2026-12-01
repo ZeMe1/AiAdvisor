@@ -18,19 +18,22 @@ export default function RoadmapPage() {
 
   useEffect(() => {
     let mounted = true;
-    api.roadmap()
+    api
+      .roadmap()
       .then((res) => {
         if (mounted && Array.isArray(res?.curriculums) && res.curriculums.length > 0) {
           setRoadmapList(res.curriculums);
-          // Default to the primary SDU portal curriculum
-          const defaultCurriculum = res.curriculums.find((c) => c.is_default || c.id === 'sdu') || res.curriculums[0];
+          const defaultCurriculum =
+            res.curriculums.find((c) => c.is_default || c.id === 'sdu') || res.curriculums[0];
           setSelectedCurriculumId(defaultCurriculum.id);
         }
       })
       .catch((err) => {
         console.warn('[Roadmap] Fallback to default curriculum:', err.message);
       });
-    return () => { mounted = false; };
+    return () => {
+      mounted = false;
+    };
   }, [currentUsername]);
 
   useEffect(() => {
@@ -51,7 +54,15 @@ export default function RoadmapPage() {
 
   const semesters = activeCurriculum?.semesters ?? [];
 
-  // Вычисляем ECTS прогресс и текущий семестр
+  const allFlatCourses = useMemo(
+    () =>
+      semesters.flatMap((sem) =>
+        (sem.courses || []).map((c) => ({ ...c, semesterNo: sem.no }))
+      ),
+    [semesters]
+  );
+
+  // Calculate ECTS progress and active semester
   const { completedEcts, inProgressEcts, totalEcts, currentSemesterNo } = useMemo(() => {
     let completed = 0;
     let inProgress = 0;
@@ -71,7 +82,6 @@ export default function RoadmapPage() {
       }
     }
 
-    // 1. Официальный расчет семестра по текущему семестру (например, "2026 - 2027 Fall") и году программы
     const termMatch = (me?.term || '').match(/(\d{4})\s*-\s*(\d{4})\s+(Fall|Spring|Summer)/i);
     const progYear = Number(activeCurriculum?.program?.year);
     let officialSem = null;
@@ -84,7 +94,6 @@ export default function RoadmapPage() {
       }
     }
 
-    // 2. Семестр с наибольшим количеством активных предметов
     let maxInProgressCount = 0;
     let mostInProgressSem = null;
     for (const [sNoStr, count] of Object.entries(inProgressCountBySem)) {
@@ -118,11 +127,15 @@ export default function RoadmapPage() {
   }, [semesters, activeCurriculum?.program?.year, me?.term]);
 
   const progressPercent = Math.min(Math.round((completedEcts / totalEcts) * 100), 100);
+  const inProgressPercent = Math.min(
+    Math.round((inProgressEcts / totalEcts) * 100),
+    Math.max(0, 100 - progressPercent)
+  );
 
-  // Вычисление статуса курса для Roadmap
   const getCourseRoadmapStatus = (course) => {
     if (course.status === 'passed') return 'passed';
     if (course.status === 'taken' || course.grade === 'IP') return 'taken';
+    if (course.status === 'failed') return 'failed';
     if (course.isPlanned) return 'planned';
 
     const eligibility = eligibilityMap?.[course.code?.toUpperCase().trim()];
@@ -131,122 +144,131 @@ export default function RoadmapPage() {
     return 'available';
   };
 
-  const handleCourseClick = (course, status, eligibility) => {
-    setSelectedCourse({ course, status, eligibility });
+  const handleCourseClick = (course, semesterNo) => {
+    const status = getCourseRoadmapStatus(course);
+    const eligibility = eligibilityMap?.[course.code?.toUpperCase().trim()];
+    setSelectedCourse({ course: { ...course, semesterNo }, status, eligibility });
   };
 
   const closeModal = () => setSelectedCourse(null);
 
+  const dependentCourses = useMemo(() => {
+    if (!selectedCourse?.course?.code) return [];
+    const codeUpper = selectedCourse.course.code.toUpperCase().trim();
+    return allFlatCourses.filter((c) => {
+      if (c.code?.toUpperCase().trim() === codeUpper) return false;
+      const reqStr = String(c.requisites || '').toUpperCase();
+      if (reqStr.includes(codeUpper)) return true;
+      const el = eligibilityMap?.[c.code?.toUpperCase().trim()];
+      return (el?.missingPrerequisites || []).some((m) => m.code?.toUpperCase().trim() === codeUpper);
+    });
+  }, [selectedCourse, allFlatCourses, eligibilityMap]);
+
   return (
-    <main className="page">
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem', flexWrap: 'wrap', gap: '1rem' }}>
+    <div className="stack-v">
+      <div className="page-head" style={{ marginBottom: 0 }}>
         <div>
-          <button className="btn" onClick={() => navigate('/')} style={{ marginRight: '1rem' }}>
-            ← Back to Courses
-          </button>
-          <h1 style={{ display: 'inline-block', margin: 0, fontSize: '1.4rem' }}>
-            Curriculum Roadmap
-          </h1>
+          <h1 className="t-page">Degree Roadmap</h1>
           {activeCurriculum?.program?.title && (
-            <div className="muted small" style={{ marginTop: '4px' }}>
-              {activeCurriculum.program.title} {activeCurriculum.program.track && `· ${activeCurriculum.program.track}`}
+            <div className="t-meta" style={{ marginTop: 2 }}>
+              {activeCurriculum.program.title}
+              {activeCurriculum.program.track ? ` · ${activeCurriculum.program.track}` : ''}
             </div>
           )}
         </div>
 
-        <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
-          <span className="badge" style={{ backgroundColor: '#e6f4ea', color: '#137333', border: '1px solid #ceead6', padding: '4px 10px', borderRadius: 12, fontSize: '12px', fontWeight: 600 }}>
-            ● Completed: {completedEcts} ECTS
-          </span>
-          <span className="badge" style={{ backgroundColor: '#fef7e0', color: '#b06000', border: '1px solid #feefc3', padding: '4px 10px', borderRadius: 12, fontSize: '12px', fontWeight: 600 }}>
-            ● In Progress: {inProgressEcts} ECTS
-          </span>
-          <span className="badge" style={{ backgroundColor: '#e8f0fe', color: '#1a73e8', border: '1px solid #d2e3fc', padding: '4px 10px', borderRadius: 12, fontSize: '12px', fontWeight: 600 }}>
-            Degree Goal: {totalEcts} ECTS
-          </span>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+          {roadmapList.length > 1 && (
+            <select
+              className="sel"
+              value={selectedCurriculumId}
+              onChange={(e) => setSelectedCurriculumId(e.target.value)}
+              aria-label="Select Curriculum"
+            >
+              {roadmapList.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.is_default ? `${c.title} (SDU)` : c.title}
+                </option>
+              ))}
+            </select>
+          )}
           <button
             type="button"
-            className="btn btn-primary btn-mini"
-            style={{ fontWeight: 600, padding: '5px 12px', fontSize: '12.5px' }}
+            className="btn btn-primary"
             onClick={() => navigate('/simulation')}
           >
-            What-If Simulator
+            Open What-If Simulator →
           </button>
         </div>
       </div>
 
-      {/* Curriculum Switcher (if user has custom assigned curriculums) */}
-      {roadmapList.length > 1 && (
+      {/* Degree Progress Summary Card */}
+      <section className="card" style={{ padding: '15px 18px' }}>
         <div
           style={{
             display: 'flex',
+            justifyContent: 'space-between',
             alignItems: 'center',
-            gap: '0.75rem',
-            marginBottom: '1.25rem',
-            padding: '10px 14px',
-            backgroundColor: '#f8f9fa',
-            borderRadius: 8,
-            border: '1px solid #e2e8f0',
+            gap: 12,
             flexWrap: 'wrap',
+            marginBottom: 8,
           }}
         >
-          <span style={{ fontSize: '13px', fontWeight: 600, color: '#4a5568' }}>
-            Select Curriculum ({roadmapList.length}/3 max):
-          </span>
-          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-            {roadmapList.map((c) => {
-              const isSelected = String(selectedCurriculumId) === String(c.id);
-              return (
-                <button
-                  key={c.id}
-                  type="button"
-                  className={isSelected ? 'btn btn-primary btn-mini' : 'btn btn-mini'}
-                  onClick={() => setSelectedCurriculumId(c.id)}
-                  style={{
-                    padding: '5px 12px',
-                    fontSize: '12.5px',
-                    fontWeight: isSelected ? 600 : 400,
-                  }}
-                >
-                  {c.is_default ? `${c.title} (SDU)` : c.title}
-                </button>
-              );
-            })}
+          <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap' }}>
+            <span>
+              <strong>Completed:</strong> {completedEcts} ECTS
+            </span>
+            <span>
+              <strong>In Progress:</strong> {inProgressEcts} ECTS
+            </span>
+            <span>
+              <strong>Current:</strong> Semester {currentSemesterNo}
+            </span>
+            <span>
+              <strong>Total Goal:</strong> {totalEcts} ECTS ({progressPercent}%)
+            </span>
+          </div>
+
+          <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }} className="t-meta">
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+              <span className="dot" style={{ background: 'var(--ok-dot)' }} />
+              Completed
+            </span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+              <span className="dot" style={{ background: 'var(--warn-dot)' }} />
+              In Progress
+            </span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+              <span className="dot" style={{ background: 'var(--accent)' }} />
+              Planned
+            </span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+              <span className="dot" style={{ background: '#94A3B8' }} />
+              Eligible
+            </span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+              <span className="dot" style={{ background: 'var(--err-dot)' }} />
+              Locked
+            </span>
           </div>
         </div>
-      )}
 
-      {/* Прогресс-бар степени */}
-      <section className="card" style={{ padding: '16px', marginBottom: '1.5rem' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', fontSize: '0.9rem' }}>
-          <span><b>Degree Progress:</b> {completedEcts} of {totalEcts} ECTS completed</span>
-          <span style={{ fontWeight: 600, color: 'var(--blue)' }}>{progressPercent}%</span>
-        </div>
-        <div style={{ width: '100%', height: '10px', backgroundColor: '#e0e0e0', borderRadius: '5px', overflow: 'hidden', display: 'flex' }}>
-          <div style={{ width: `${progressPercent}%`, backgroundColor: '#34a853', transition: 'width 0.4s' }} />
-          <div style={{ width: `${Math.min((inProgressEcts / totalEcts) * 100, 100 - progressPercent)}%`, backgroundColor: '#fbbc04', transition: 'width 0.4s' }} />
-        </div>
-        <div className="legend" style={{ marginTop: '12px', justifyContent: 'flex-start', gap: '16px' }}>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12px' }}>
-            <span style={{ width: 10, height: 10, borderRadius: '50%', backgroundColor: '#34a853' }} /> Completed
-          </span>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12px' }}>
-            <span style={{ width: 10, height: 10, borderRadius: '50%', backgroundColor: '#fbbc04' }} /> In Progress
-          </span>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12px' }}>
-            <span style={{ width: 10, height: 10, borderRadius: '50%', backgroundColor: '#7c3aed' }} /> Planned (Semester Plan)
-          </span>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12px' }}>
-            <span style={{ width: 10, height: 10, borderRadius: '50%', backgroundColor: '#1a73e8' }} /> Eligible
-          </span>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12px' }}>
-            <span style={{ width: 10, height: 10, borderRadius: '50%', backgroundColor: '#80868b' }} /> Locked (Prerequisites Missing)
-          </span>
+        <div
+          style={{
+            height: 8,
+            background: 'var(--bg-muted)',
+            borderRadius: 999,
+            overflow: 'hidden',
+            display: 'flex',
+          }}
+        >
+          <div style={{ width: `${progressPercent}%`, background: 'var(--ok-dot)' }} />
+          <div style={{ width: `${inProgressPercent}%`, background: 'var(--accent)' }} />
         </div>
       </section>
 
-      {/* Сетка семестров */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px', alignItems: 'start' }}>
+      {/* 8-Semester Responsive 4-Column Grid */}
+      <div className="roadmap-grid">
         {semesters.map((sem) => {
           const isCurrentSem = sem.no === currentSemesterNo;
           const semEcts = sem.courses.reduce((a, c) => a + (Number(c.ects) || 0), 0);
@@ -256,109 +278,118 @@ export default function RoadmapPage() {
               key={sem.no}
               className="card"
               style={{
-                margin: 0,
-                padding: '14px',
-                border: isCurrentSem ? '2px solid #1a73e8' : '1px solid var(--line)',
-                boxShadow: isCurrentSem ? '0 4px 12px rgba(26, 115, 232, 0.15)' : 'none',
-                backgroundColor: isCurrentSem ? '#fafcff' : '#ffffff',
+                padding: 14,
+                borderColor: isCurrentSem ? 'var(--accent)' : 'var(--border)',
+                boxShadow: isCurrentSem ? '0 0 0 1px var(--accent)' : 'none',
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px', borderBottom: '1px solid #edf2f7', paddingBottom: '8px' }}>
-                <div>
-                  <strong style={{ fontSize: '1.05rem', color: isCurrentSem ? '#1a73e8' : 'inherit' }}>
-                    Semester {sem.no}
-                  </strong>
-                  {isCurrentSem && (
-                    <span style={{ marginLeft: '8px', padding: '2px 6px', borderRadius: 4, backgroundColor: '#1a73e8', color: '#fff', fontSize: '10px', fontWeight: 700, textTransform: 'uppercase' }}>
-                      Current
-                    </span>
-                  )}
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  paddingBottom: 10,
+                  marginBottom: 10,
+                  borderBottom: '1px solid var(--border)',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <span style={{ fontWeight: 600 }}>Semester {sem.no}</span>
+                  {isCurrentSem && <span className="pill pill-accent">Current</span>}
                 </div>
-                <span className="muted small">{semEcts} ECTS</span>
+                <span className="t-meta">{semEcts} ECTS</span>
               </div>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 {sem.courses.map((course, idx) => {
                   const status = getCourseRoadmapStatus(course);
-                  const eligibility = eligibilityMap?.[course.code?.toUpperCase().trim()];
                   const isLocked = status === 'locked';
-                  const isPassed = status === 'passed';
-                  const isTaken = status === 'taken';
                   const isPlanned = status === 'planned';
+                  const dotCol =
+                    status === 'passed'
+                      ? 'var(--ok-dot)'
+                      : status === 'taken'
+                        ? 'var(--warn-dot)'
+                        : status === 'failed' || isLocked
+                          ? 'var(--err-dot)'
+                          : isPlanned
+                            ? 'var(--accent)'
+                            : '#94A3B8';
 
-                  // Стили карточки предмета
-                  let borderColor = '#dadce0';
-                  let bgColor = '#ffffff';
-                  let textColor = '#202124';
-
-                  if (isPassed) {
-                    borderColor = '#ceead6';
-                    bgColor = '#f6fbf7';
-                    textColor = '#137333';
-                  } else if (isTaken) {
-                    borderColor = '#feefc3';
-                    bgColor = '#fffdf6';
-                    textColor = '#b06000';
-                  } else if (isPlanned) {
-                    borderColor = '#c4b5fd';
-                    bgColor = '#f5f3ff';
-                    textColor = '#6d28d9';
-                  } else if (isLocked) {
-                    borderColor = '#e8eaed';
-                    bgColor = '#f8f9fa';
-                    textColor = '#5f6368';
-                  } else {
-                    borderColor = '#d2e3fc';
-                    bgColor = '#ffffff';
-                    textColor = '#1a73e8';
-                  }
+                  const tagLabel =
+                    status === 'passed'
+                      ? course.grade || 'Passed'
+                      : status === 'taken'
+                        ? 'In Progress'
+                        : status === 'failed'
+                          ? 'Retake'
+                          : isPlanned
+                            ? 'Planned'
+                            : isLocked
+                              ? 'Locked'
+                              : status === 'corequisite'
+                                ? 'Corequisite'
+                                : 'Eligible';
 
                   return (
                     <div
                       key={course.code + idx}
-                      onClick={() => handleCourseClick(course, status, eligibility)}
+                      onClick={() => handleCourseClick(course, sem.no)}
                       style={{
                         padding: '10px 12px',
-                        borderRadius: '6px',
-                        border: `1px solid ${borderColor}`,
-                        backgroundColor: bgColor,
+                        border: `1px solid ${isPlanned ? 'var(--accent-border)' : 'var(--border)'}`,
+                        background: isPlanned ? 'var(--accent-soft)' : 'var(--bg-surface)',
+                        borderRadius: 8,
                         cursor: 'pointer',
-                        transition: 'transform 0.1s, box-shadow 0.1s',
-                      }}
-                      onMouseEnter={(e) => {
-                        e.currentTarget.style.transform = 'translateY(-1px)';
-                        e.currentTarget.style.boxShadow = '0 2px 6px rgba(0,0,0,0.08)';
-                      }}
-                      onMouseLeave={(e) => {
-                        e.currentTarget.style.transform = 'none';
-                        e.currentTarget.style.boxShadow = 'none';
                       }}
                     >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '4px' }}>
-                        <span style={{ fontWeight: 600, fontSize: '0.88rem', color: isLocked ? '#5f6368' : textColor }}>
+                      <div
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          gap: 6,
+                          marginBottom: 3,
+                        }}
+                      >
+                        <span
+                          style={{
+                            fontWeight: 500,
+                            color: isLocked ? 'var(--text-secondary)' : 'var(--accent)',
+                          }}
+                        >
                           {course.code}
                         </span>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                          {isPassed && <span style={{ fontSize: '11px', fontWeight: 700, color: '#137333' }}>{course.grade || 'Passed'}</span>}
-                          {isTaken && <span style={{ fontSize: '11px', fontWeight: 700, color: '#b06000' }}>In Progress</span>}
-                          {isPlanned && (
-                            <span style={{ fontSize: '10.5px', fontWeight: 700, color: '#6d28d9', backgroundColor: '#ede9fe', padding: '1px 6px', borderRadius: 4 }}>
-                              Planned
-                            </span>
-                          )}
-                          {isLocked && <span style={{ fontSize: '11px', color: '#c5221f' }}>Locked</span>}
-                          {!isPassed && !isTaken && !isPlanned && !isLocked && <span style={{ fontSize: '11px', color: '#1a73e8' }}>● Eligible</span>}
-                        </div>
+                        <span
+                          className="t-meta"
+                          style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
+                        >
+                          <span className="dot" style={{ background: dotCol }} />
+                          {tagLabel}
+                        </span>
                       </div>
 
-                      <div style={{ fontSize: '0.82rem', color: '#3c4043', lineHeight: 1.3, marginBottom: '4px' }}>
+                      <div
+                        style={{
+                          fontSize: 13,
+                          color: isLocked ? 'var(--text-secondary)' : 'var(--text-primary)',
+                        }}
+                      >
                         {course.name}
                       </div>
 
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.75rem', color: '#80868b' }}>
+                      <div
+                        className="t-meta"
+                        style={{
+                          marginTop: 4,
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          gap: 6,
+                        }}
+                      >
                         <span>{course.ects} ECTS</span>
                         {course.requisites && course.requisites !== 'None' && (
-                          <span title={`Prerequisites: ${course.requisites}`}>Req: {course.requisites}</span>
+                          <span>Req: {course.requisites}</span>
                         )}
                       </div>
                     </div>
@@ -370,101 +401,97 @@ export default function RoadmapPage() {
         })}
       </div>
 
-      {/* Модальное окно детализации курса (View-only для заблокированных курсов) */}
+      {/* Course Details Modal */}
       {selectedCourse && (
-        <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            backgroundColor: 'rgba(0, 0, 0, 0.45)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 9999,
-            padding: '16px',
-            backdropFilter: 'blur(2px)',
-          }}
-          onClick={closeModal}
-        >
-          <div
-            className="card"
-            style={{
-              width: '100%',
-              maxWidth: '540px',
-              padding: '24px',
-              margin: 0,
-              boxShadow: '0 12px 36px rgba(0,0,0,0.2)',
-            }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' }}>
+        <div className="modal-backdrop" onClick={closeModal}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'flex-start',
+                gap: 12,
+                marginBottom: 12,
+              }}
+            >
               <div>
-                <span className="code" style={{ fontSize: '1.2rem', fontWeight: 700 }}>
-                  {selectedCourse.course.code}
-                </span>
-                <h3 style={{ margin: '4px 0 0', fontSize: '1.1rem' }}>{selectedCourse.course.name}</h3>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <span style={{ fontWeight: 600, fontSize: 15, color: 'var(--accent)' }}>
+                    {selectedCourse.course.code}
+                  </span>
+                  {selectedCourse.eligibility && (
+                    <EligibilityBadge
+                      status={selectedCourse.eligibility.status}
+                      missingCount={selectedCourse.eligibility.missingPrerequisites?.length}
+                    />
+                  )}
+                </div>
+                <h3 className="t-section" style={{ marginTop: 4 }}>
+                  {selectedCourse.course.name}
+                </h3>
               </div>
-              <button className="btn btn-ghost" onClick={closeModal} style={{ fontSize: '1.2rem', padding: '2px 8px' }}>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={closeModal}
+                aria-label="Close modal"
+              >
                 ✕
               </button>
             </div>
 
-            <div style={{ display: 'flex', gap: '12px', margin: '12px 0 16px', flexWrap: 'wrap' }}>
-              <span className="badge" style={{ backgroundColor: '#f1f3f4', padding: '4px 8px', borderRadius: 4, fontSize: '12px' }}>
-                ECTS: <b>{selectedCourse.course.ects}</b>
-              </span>
-              <span className="badge" style={{ backgroundColor: '#f1f3f4', padding: '4px 8px', borderRadius: 4, fontSize: '12px' }}>
-                Hours: <b>{selectedCourse.course.hours?.teor || 2}+{selectedCourse.course.hours?.practice || 1}</b>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 16 }}>
+              {selectedCourse.course.semesterNo && (
+                <span className="pill pill-neutral">
+                  Semester {selectedCourse.course.semesterNo}
+                </span>
+              )}
+              <span className="pill pill-neutral">{selectedCourse.course.ects} ECTS</span>
+              <span className="pill pill-neutral">
+                Hours: {selectedCourse.course.hours?.teor ?? 2}+
+                {selectedCourse.course.hours?.practice ?? 1}
               </span>
               {selectedCourse.course.grade && (
-                <span className="badge" style={{ backgroundColor: '#e6f4ea', color: '#137333', padding: '4px 8px', borderRadius: 4, fontSize: '12px' }}>
-                  Grade: <b>{selectedCourse.course.grade}</b>
-                </span>
+                <span className="pill pill-ok">Grade: {selectedCourse.course.grade}</span>
               )}
             </div>
 
-            {/* Блок для запланированного курса в approved study plan */}
             {selectedCourse.status === 'planned' && (
-              <div
-                style={{
-                  backgroundColor: '#f5f3ff',
-                  border: '1px solid #c4b5fd',
-                  borderLeft: '4px solid #7c3aed',
-                  padding: '12px 14px',
-                  borderRadius: '6px',
-                  marginBottom: '16px',
-                  color: '#5b21b6',
-                  fontSize: '13px',
-                }}
-              >
-                <div style={{ fontWeight: 700, marginBottom: '4px', color: '#6d28d9' }}>
-                  Planned in Approved Study Plan
-                </div>
-                <div>
-                  This course is selected and saved as part of your personalized semester study plan.
-                </div>
+              <div className="alert alert-info" style={{ marginBottom: 14 }}>
+                <span>
+                  Included in your personalized semester study plan.
+                </span>
               </div>
             )}
 
-            {/* Блок для заблокированного курса (US15 Scenario 2: View-only mode with missing prerequisites) */}
+            {selectedCourse.status === 'passed' && (
+              <div className="alert alert-ok" style={{ marginBottom: 14 }}>
+                <span>
+                  Completed with grade <strong>{selectedCourse.course.grade || 'Passed'}</strong>.
+                </span>
+              </div>
+            )}
+
+            {selectedCourse.status === 'taken' && (
+              <div className="alert alert-warn" style={{ marginBottom: 14 }}>
+                <span>Currently in progress in the active semester.</span>
+              </div>
+            )}
+
             {selectedCourse.status === 'locked' && (
               <div
                 style={{
-                  backgroundColor: '#fef7f6',
-                  border: '1px solid #fad2cf',
-                  borderLeft: '4px solid #ea4335',
-                  padding: '14px',
-                  borderRadius: '6px',
-                  marginBottom: '16px',
+                  border: '1px solid var(--err-border)',
+                  background: 'var(--err-bg)',
+                  borderRadius: 8,
+                  padding: 14,
+                  marginBottom: 14,
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#c5221f', fontWeight: 600, marginBottom: '6px' }}>
-                  <span>Course is Locked (Prerequisites Not Met)</span>
+                <div style={{ fontWeight: 600, color: 'var(--err-text)', marginBottom: 6 }}>
+                  Course Locked — Prerequisites Not Met
                 </div>
-                <p style={{ margin: '0 0 10px 0', fontSize: '13px', color: '#5f6368' }}>
-                  You cannot register for this course yet. The following prerequisite courses must be completed first:
-                </p>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                   {(selectedCourse.eligibility?.missingPrerequisites || []).map((m) => (
                     <div
                       key={m.code}
@@ -472,59 +499,72 @@ export default function RoadmapPage() {
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
-                        padding: '6px 10px',
-                        backgroundColor: '#ffffff',
-                        border: '1px solid #fad2cf',
-                        borderRadius: 4,
-                        fontSize: '12.5px',
+                        gap: 8,
+                        padding: '7px 10px',
+                        background: 'var(--bg-surface)',
+                        border: '1px solid var(--err-border)',
+                        borderRadius: 6,
                       }}
                     >
-                      <div>
-                        <strong>{m.code}</strong> · Min grade required: <b>{m.minGrade || 'D'}</b>
-                      </div>
+                      <span>
+                        <strong>{m.code}</strong> · Min grade required:{' '}
+                        <strong>{m.minGrade || 'D'}</strong>
+                      </span>
                       <button
+                        type="button"
                         className="btn btn-sm"
-                        style={{ padding: '2px 8px', fontSize: '11px' }}
                         onClick={() => {
-                          closeModal();
-                          navigate(`/courses/${encodeURIComponent(m.code)}`);
+                          const target = allFlatCourses.find(
+                            (x) => x.code?.toUpperCase().trim() === m.code?.toUpperCase().trim()
+                          );
+                          if (target) {
+                            handleCourseClick(target, target.semesterNo);
+                          } else {
+                            closeModal();
+                            navigate(`/courses/${encodeURIComponent(m.code)}`);
+                          }
                         }}
                       >
                         View {m.code} →
                       </button>
                     </div>
                   ))}
-                  {(!selectedCourse.eligibility?.missingPrerequisites || selectedCourse.eligibility.missingPrerequisites.length === 0) && (
-                    <div style={{ fontSize: '12px', color: '#5f6368' }}>
+                  {(!selectedCourse.eligibility?.missingPrerequisites ||
+                    selectedCourse.eligibility.missingPrerequisites.length === 0) && (
+                    <span className="t-meta" style={{ color: 'var(--err-text)' }}>
                       Prerequisite requirement: {selectedCourse.course.requisites || 'Required prior courses'}
-                    </div>
+                    </span>
                   )}
                 </div>
               </div>
             )}
 
-            {/* Блок для успешно сданного курса */}
-            {selectedCourse.status === 'passed' && (
-              <div style={{ backgroundColor: '#f6fbf7', border: '1px solid #ceead6', padding: '12px', borderRadius: 6, marginBottom: '16px', color: '#137333', fontSize: '13px' }}>
-                ✓ You have successfully completed this course with grade <b>{selectedCourse.course.grade || 'Passed'}</b>.
+            {dependentCourses.length > 0 && (
+              <div style={{ marginBottom: 16 }}>
+                <div className="t-label">Unlocks Subsequent Courses</div>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  {dependentCourses.map((dep) => (
+                    <button
+                      key={dep.code}
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => handleCourseClick(dep, dep.semesterNo)}
+                    >
+                      {dep.code} (Sem {dep.semesterNo})
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
 
-            {/* Блок для изучаемого сейчас курса */}
-            {selectedCourse.status === 'taken' && (
-              <div style={{ backgroundColor: '#fffdf6', border: '1px solid #feefc3', padding: '12px', borderRadius: 6, marginBottom: '16px', color: '#b06000', fontSize: '13px' }}>
-                ● You are currently taking this course in the active semester.
-              </div>
-            )}
-
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '16px' }}>
-              <button className="btn" onClick={closeModal}>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+              <button type="button" className="btn" onClick={closeModal}>
                 Close
               </button>
 
-              {/* Кнопка регистрации доступна ТОЛЬКО если курс не Locked и не Passed */}
-              {selectedCourse.status === 'available' && (
+              {selectedCourse.status !== 'locked' && selectedCourse.status !== 'passed' && (
                 <button
+                  type="button"
                   className="btn btn-primary"
                   onClick={() => {
                     closeModal();
@@ -535,13 +575,13 @@ export default function RoadmapPage() {
                     }
                   }}
                 >
-                  Plan this Course →
+                  Open Course Sections →
                 </button>
               )}
             </div>
           </div>
         </div>
       )}
-    </main>
+    </div>
   );
 }

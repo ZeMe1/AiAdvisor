@@ -11,20 +11,10 @@ export default function PrerequisitePanel({ eligibility }) {
 
   if (status === 'eligible') {
     return (
-      <div
-        className="card"
-        style={{
-          padding: '12px 16px',
-          marginBottom: '16px',
-          borderLeft: '4px solid #34a853',
-          backgroundColor: '#f6fbf7',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+      <div className="alert alert-ok">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           <EligibilityBadge status="eligible" />
-          <span style={{ fontSize: '0.9rem', color: '#137333', fontWeight: 500 }}>
-            All prerequisites are satisfied. Course is eligible for registration.
-          </span>
+          <span>All prerequisites are satisfied. Course is eligible for registration.</span>
         </div>
       </div>
     );
@@ -32,20 +22,10 @@ export default function PrerequisitePanel({ eligibility }) {
 
   if (status === 'corequisite') {
     return (
-      <div
-        className="card"
-        style={{
-          padding: '12px 16px',
-          marginBottom: '16px',
-          borderLeft: '4px solid #f9ab00',
-          backgroundColor: '#fffdf6',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+      <div className="alert alert-warn">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           <EligibilityBadge status="corequisite" />
-          <span style={{ fontSize: '0.9rem', color: '#b06000', fontWeight: 500 }}>
-            {reason || 'Corequisite: course can be taken concurrently.'}
-          </span>
+          <span>{reason || 'Corequisite requirement: course can be taken concurrently.'}</span>
         </div>
       </div>
     );
@@ -53,27 +33,21 @@ export default function PrerequisitePanel({ eligibility }) {
 
   if (status === 'not_eligible') {
     return (
-      <div
-        className="card"
-        style={{
-          padding: '16px',
-          marginBottom: '16px',
-          borderLeft: '4px solid #ea4335',
-          backgroundColor: '#fef7f6',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-          <EligibilityBadge status="not_eligible" missingCount={missingPrerequisites.length} />
-          <span style={{ fontSize: '0.95rem', fontWeight: 600, color: '#c5221f' }}>
-            Course is not eligible: prerequisites not satisfied
-          </span>
+      <section className="card" style={{ borderColor: 'var(--err-border)' }}>
+        <div
+          className="card-head"
+          style={{ background: 'var(--err-bg)', borderBottomColor: 'var(--err-border)' }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <EligibilityBadge status="not_eligible" missingCount={missingPrerequisites.length} />
+            <span style={{ fontWeight: 600, color: 'var(--err-text)' }}>
+              Course is not eligible: prerequisites not satisfied
+            </span>
+          </div>
+          <span className="t-meta">Complete required courses first</span>
         </div>
 
-        <p style={{ margin: '4px 0 12px 0', fontSize: '0.85rem', color: '#5f6368' }}>
-          The following prerequisite courses must be completed before taking this course:
-        </p>
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+        <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {missingPrerequisites.map((m) => (
             <div
               key={m.code}
@@ -81,20 +55,31 @@ export default function PrerequisitePanel({ eligibility }) {
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                padding: '8px 12px',
-                backgroundColor: '#ffffff',
-                border: '1px solid #fad2cf',
-                borderRadius: '6px',
+                gap: 12,
+                flexWrap: 'wrap',
+                padding: '9px 12px',
+                background: 'var(--bg-subtle)',
+                border: '1px solid var(--border)',
+                borderRadius: 7,
               }}
             >
               <div>
-                <strong style={{ color: '#202124', marginRight: '8px' }}>{m.code}</strong>
-                <span className="muted small">Minimum grade: <b>{m.minGrade || 'D'}</b></span>
-                {m.reason && <div className="muted small" style={{ color: '#d93025' }}>{m.reason}</div>}
+                <span style={{ fontWeight: 600, color: 'var(--accent)', marginRight: 8 }}>
+                  {m.code}
+                </span>
+                <span className="t-meta">
+                  Minimum grade required:{' '}
+                  <strong style={{ color: 'var(--text-primary)' }}>{m.minGrade || 'D'}</strong>
+                </span>
+                {m.reason && (
+                  <div className="t-meta" style={{ color: 'var(--err-text)', marginTop: 2 }}>
+                    {m.reason}
+                  </div>
+                )}
               </div>
               <button
-                className="btn"
-                style={{ fontSize: '0.8rem', padding: '4px 10px' }}
+                type="button"
+                className="btn btn-sm"
                 onClick={() => navigate(`/courses/${encodeURIComponent(m.code)}`)}
               >
                 View {m.code} →
@@ -102,7 +87,7 @@ export default function PrerequisitePanel({ eligibility }) {
             </div>
           ))}
         </div>
-      </div>
+      </section>
     );
   }
 

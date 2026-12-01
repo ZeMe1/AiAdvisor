@@ -5,8 +5,6 @@ import { useAuthStore } from '../stores/authStore.js';
 import { useMessagesStore } from '../stores/messagesStore.js';
 import { useToast } from '../shared/ui/Toast.jsx';
 
-const QUICK_EMOJIS = ['👋', '👍', '✅', '📚', '🎓', '📅', '❓', '🙏'];
-
 function formatDateTime(isoString) {
   if (!isoString) return '';
   const d = new Date(isoString);
@@ -33,33 +31,35 @@ function formatShortDate(isoString) {
 function PresenceBadge({ presence }) {
   const status = presence?.status || 'offline';
   const statusText = presence?.statusText || 'Offline';
-  const cls =
-    status === 'online'
-      ? 'msg-presence-pill is-online'
-      : status === 'away'
-        ? 'msg-presence-pill is-away'
-        : 'msg-presence-pill is-offline';
-
+  if (status === 'online') {
+    return (
+      <span className="pill pill-ok">
+        <span className="dot" style={{ background: 'var(--ok-dot)' }} />
+        {statusText}
+      </span>
+    );
+  }
+  if (status === 'away') {
+    return (
+      <span className="pill pill-warn">
+        <span className="dot" style={{ background: 'var(--warn-dot)' }} />
+        {statusText}
+      </span>
+    );
+  }
   return (
-    <span className={cls}>
-      <span className="msg-presence-dot" />
-      <span>{statusText}</span>
+    <span className="pill pill-neutral">
+      <span className="dot" style={{ background: '#64748B' }} />
+      {statusText}
     </span>
   );
 }
 
-function AvatarCircle({ name, avatarUrl, size = 40, bg = '#002B49' }) {
+function AvatarCircle({ name, avatarUrl, size = 38, bg = 'var(--sb-bg)' }) {
   const letter = String(name || '?').trim().charAt(0).toUpperCase() || '?';
   return (
-    <div
-      className="msg-avatar"
-      style={{ width: size, height: size, backgroundColor: bg }}
-    >
-      {avatarUrl ? (
-        <img src={avatarUrl} alt={name || 'Avatar'} />
-      ) : (
-        <span>{letter}</span>
-      )}
+    <div className="msg-avatar" style={{ width: size, height: size, background: bg }}>
+      {avatarUrl ? <img src={avatarUrl} alt={name || 'Avatar'} /> : <span>{letter}</span>}
     </div>
   );
 }
@@ -78,7 +78,7 @@ function StudentMessagesView() {
   const setUnreadCountsLocal = useMessagesStore((s) => s.setUnreadCountsLocal);
   const refreshCountsNow = useMessagesStore((s) => s.refreshCountsNow);
 
-  const [activeTab, setActiveTab] = useState('direct'); // 'direct' | 'announcements'
+  const [activeTab, setActiveTab] = useState('direct');
   const [dialog, setDialog] = useState(null);
   const [forbiddenError, setForbiddenError] = useState(null);
   const [loadingDialog, setLoadingDialog] = useState(true);
@@ -135,7 +135,6 @@ function StudentMessagesView() {
     loadAnnouncements({ markRead: false, silent: true });
   }, [loadDialog, loadAnnouncements]);
 
-  // Refresh active channel when syncVersion bumps or on 2s live poll
   useEffect(() => {
     if (forbiddenError) return undefined;
     const tick = () => {
@@ -212,281 +211,267 @@ function StudentMessagesView() {
   const presence = dialog?.presence;
 
   return (
-    <div className="msg-shell">
-      {/* Left Sidebar: Channels */}
-      <aside className="msg-sidebar">
-        <div className="msg-sidebar-header">
-          <div>
-            <h2 className="msg-sidebar-title">Messages</h2>
-            <p className="msg-sidebar-sub">Advisor consultation & group channel</p>
+    <div className="stack-v">
+      <div className="page-head" style={{ marginBottom: 0 }}>
+        <div>
+          <h1 className="t-page">Advisor Messages</h1>
+          <div className="t-meta" style={{ marginTop: 2 }}>
+            Direct academic advising consultation and official group announcements
           </div>
         </div>
 
-        <div className="msg-channel-list">
+        <div className="seg">
           <button
             type="button"
-            className={`msg-channel-item ${activeTab === 'direct' ? 'is-active' : ''}`}
+            className={`seg-btn ${activeTab === 'direct' ? 'active' : ''}`}
             onClick={() => setActiveTab('direct')}
           >
-            <AvatarCircle
-              name={advisor?.display_name || advisor?.username || 'A'}
-              avatarUrl={advisor?.avatar_url}
-              size={40}
-              bg="#002B49"
-            />
-            <div className="msg-channel-meta">
-              <div className="msg-channel-top">
-                <span className="msg-channel-name">
-                  {advisor ? advisor.display_name || advisor.username : 'Direct Advisor Chat'}
-                </span>
-                {unreadDirect > 0 && <span className="msg-unread-badge">{unreadDirect}</span>}
-              </div>
-              <div className="msg-channel-sub">
-                {presence?.statusText || (advisor ? 'Direct 1-to-1 consultation' : 'Advisor status')}
-              </div>
-            </div>
+            Direct Chat{unreadDirect > 0 ? ` (${unreadDirect})` : ''}
           </button>
-
           <button
             type="button"
-            className={`msg-channel-item ${activeTab === 'announcements' ? 'is-active' : ''}`}
+            className={`seg-btn ${activeTab === 'announcements' ? 'active' : ''}`}
             onClick={() => setActiveTab('announcements')}
           >
-            <div className="msg-avatar" style={{ width: 40, height: 40, backgroundColor: '#0070BA' }}>
-              <span>📢</span>
-            </div>
-            <div className="msg-channel-meta">
-              <div className="msg-channel-top">
-                <span className="msg-channel-name">
-                  {group ? `${group.name} Announcements` : 'Group Announcements'}
-                </span>
-                {unreadAnnouncements > 0 && (
-                  <span className="msg-unread-badge">{unreadAnnouncements}</span>
-                )}
-              </div>
-              <div className="msg-channel-sub">Official broadcasts from your advisor</div>
-            </div>
+            Group Announcements{unreadAnnouncements > 0 ? ` (${unreadAnnouncements})` : ''}
           </button>
         </div>
-      </aside>
+      </div>
 
-      {/* Right Main Panel */}
-      <section className="msg-main">
-        {activeTab === 'direct' ? (
-          forbiddenError ? (
-            <div className="msg-empty-state msg-forbidden-state">
-              <div className="msg-forbidden-icon">🔒</div>
-              <h3>Access Restricted</h3>
-              <p className="msg-forbidden-text">{forbiddenError}</p>
-              {requestedAdvisor && (
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={() => {
-                    setSearchParams({});
-                    setForbiddenError(null);
-                  }}
-                >
-                  Switch to My Assigned Advisor
-                </button>
-              )}
+      {activeTab === 'direct' ? (
+        forbiddenError ? (
+          <div className="alert alert-err">
+            <span>{forbiddenError}</span>
+            {requestedAdvisor && (
+              <button
+                type="button"
+                className="btn btn-sm btn-primary"
+                onClick={() => {
+                  setSearchParams({});
+                  setForbiddenError(null);
+                }}
+              >
+                Switch to My Assigned Advisor
+              </button>
+            )}
+          </div>
+        ) : loadingDialog ? (
+          <section className="card">
+            <div className="card-body">
+              <span className="t-meta">Loading advisor conversation…</span>
             </div>
-          ) : loadingDialog ? (
-            <div className="msg-empty-state">
-              <p className="muted">Loading advisor conversation…</p>
+          </section>
+        ) : !dialog?.assigned ? (
+          <section className="card">
+            <div className="card-head">
+              <h2 className="t-section">No Assigned Advisor Yet</h2>
             </div>
-          ) : !dialog?.assigned ? (
-            <div className="msg-empty-state">
-              <h3>No Assigned Advisor Yet</h3>
-              <p className="muted">
+            <div className="card-body">
+              <span className="t-meta">
                 {dialog?.group
                   ? `Your study group (${dialog.group.name}) does not have an assigned academic advisor yet.`
                   : 'You are not currently enrolled in a study group. Once enrolled, you can message your group advisor directly here.'}
-              </p>
+              </span>
             </div>
-          ) : (
-            <>
-              {/* Direct Chat Header with Presence & Office Hours */}
-              <header className="msg-chat-header">
-                <div className="msg-chat-header-main">
-                  <AvatarCircle
-                    name={advisor?.display_name || advisor?.username}
-                    avatarUrl={advisor?.avatar_url}
-                    size={44}
-                    bg="#002B49"
-                  />
-                  <div className="msg-chat-header-info">
-                    <div className="msg-chat-title-row">
-                      <span className="msg-chat-title">{advisor?.display_name || advisor?.username}</span>
-                      <PresenceBadge presence={presence} />
-                    </div>
-                    <div className="msg-chat-subtitle">
-                      Group {dialog.group?.name} · {dialog.group?.program}
-                    </div>
-                  </div>
-                </div>
-
-                {(presence?.officeHours || presence?.responseTimeNote) && (
-                  <div className="msg-office-bar">
-                    {presence?.officeHours && (
-                      <span>
-                        <strong>Office Hours:</strong> {presence.officeHours}
-                      </span>
-                    )}
-                    {presence?.responseTimeNote && (
-                      <span>
-                        <strong>Typical Response:</strong> {presence.responseTimeNote}
-                      </span>
-                    )}
-                  </div>
-                )}
-              </header>
-
-              {/* Messages Stream */}
-              <div className="msg-stream">
-                {(dialog.messages || []).length === 0 ? (
-                  <div className="msg-empty-thread">
-                    <p style={{ fontWeight: 700, color: '#002B49', marginBottom: 4 }}>
-                      Start a conversation with {advisor?.display_name || advisor?.username}
-                    </p>
-                    <p className="muted small" style={{ margin: 0 }}>
-                      Ask questions about your study plan, course prerequisites, or registration schedule.
-                    </p>
-                  </div>
-                ) : (
-                  dialog.messages.map((m) => (
-                    <div
-                      key={m.id}
-                      className={`msg-bubble-row ${m.isMine ? 'is-mine' : 'is-theirs'}`}
-                    >
-                      <div className={`msg-bubble ${m.isMine ? 'bubble-mine' : 'bubble-theirs'}`}>
-                        <div className="msg-bubble-content">{m.content}</div>
-                        <div className="msg-bubble-meta">
-                          <span>{formatDateTime(m.createdAt)}</span>
-                          {m.isMine && (
-                            <span className="msg-read-flag">
-                              {m.isRead ? '· Read ✓✓' : '· Sent ✓'}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  ))
-                )}
-                <div ref={bottomRef} />
-              </div>
-
-              {/* Plain-Text & Emoji Composer */}
-              <form className="msg-composer" onSubmit={handleSend}>
-                <div className="msg-emoji-bar">
-                  {QUICK_EMOJIS.map((em) => (
-                    <button
-                      key={em}
-                      type="button"
-                      className="msg-emoji-btn"
-                      onClick={() => setDraft((prev) => (prev.length < 1998 ? `${prev}${em}` : prev))}
-                      title={`Insert ${em}`}
-                    >
-                      {em}
-                    </button>
-                  ))}
-                  <span className="msg-char-counter">{draft.length} / 2000</span>
-                </div>
-                <div className="msg-composer-row">
-                  <textarea
-                    value={draft}
-                    onChange={(e) => setDraft(e.target.value)}
-                    onKeyDown={handleKeyDown}
-                    maxLength={2000}
-                    rows={2}
-                    placeholder={`Write a message to ${advisor?.display_name || advisor?.username || 'your advisor'}... (Enter to send, Shift+Enter for new line)`}
-                    disabled={sending}
-                  />
-                  <button
-                    type="submit"
-                    className="btn btn-primary msg-send-btn"
-                    disabled={!draft.trim() || sending}
-                  >
-                    {sending ? 'Sending…' : 'Send'}
-                  </button>
-                </div>
-              </form>
-            </>
-          )
+          </section>
         ) : (
-          /* Student Group Announcements Channel */
-          <>
-            <header className="msg-chat-header">
-              <div className="msg-chat-header-main">
-                <div className="msg-avatar" style={{ width: 44, height: 44, backgroundColor: '#0070BA' }}>
-                  <span>📢</span>
-                </div>
-                <div className="msg-chat-header-info">
-                  <div className="msg-chat-title-row">
-                    <span className="msg-chat-title">
-                      {annData?.group ? `${annData.group.name} — Group Announcements` : 'Group Announcements'}
+          <section
+            className="card"
+            style={{
+              minHeight: 540,
+              maxHeight: 'calc(100vh - 140px)',
+              display: 'flex',
+              flexDirection: 'column',
+              overflow: 'hidden',
+            }}
+          >
+            <div className="card-head">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <AvatarCircle
+                  name={advisor?.display_name || advisor?.username}
+                  avatarUrl={advisor?.avatar_url}
+                  size={36}
+                />
+                <div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <span style={{ fontWeight: 600 }}>
+                      {advisor?.display_name || advisor?.username}
                     </span>
-                    <span className="msg-ann-badge">Announcement Channel</span>
+                    <PresenceBadge presence={presence} />
                   </div>
-                  <div className="msg-chat-subtitle">
-                    {annData?.group
-                      ? `${annData.group.program} · Year ${annData.group.study_year}`
-                      : 'Official updates from your assigned group advisor'}
+                  <div className="t-meta">
+                    Group {dialog.group?.name} · {dialog.group?.program}
                   </div>
                 </div>
               </div>
-            </header>
 
-            <div className="msg-stream">
-              {loadingAnns && !annData ? (
-                <p className="muted" style={{ textAlign: 'center', margin: 'auto' }}>
-                  Loading announcements…
-                </p>
-              ) : !annData?.group ? (
-                <div className="msg-empty-thread">
-                  <p style={{ fontWeight: 700, color: '#002B49', marginBottom: 4 }}>No Study Group Assigned</p>
-                  <p className="muted small" style={{ margin: 0 }}>
-                    Group announcements appear here once you are enrolled in an academic group.
-                  </p>
+              {(presence?.officeHours || presence?.responseTimeNote) && (
+                <div className="t-meta">
+                  {presence?.officeHours ? `Office Hours: ${presence.officeHours}` : ''}
+                  {presence?.officeHours && presence?.responseTimeNote ? ' · ' : ''}
+                  {presence?.responseTimeNote || ''}
                 </div>
-              ) : (annData.announcements || []).length === 0 ? (
-                <div className="msg-empty-thread">
-                  <p style={{ fontWeight: 700, color: '#002B49', marginBottom: 4 }}>No Announcements Yet</p>
-                  <p className="muted small" style={{ margin: 0 }}>
-                    Important deadlines, meeting times, and registration notices from your advisor will appear here.
-                  </p>
-                </div>
-              ) : (
-                annData.announcements.map((ann) => (
-                  <article key={ann.id} className="msg-ann-card">
-                    <div className="msg-ann-card-top">
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                        <span className="msg-ann-badge">{ann.badge || 'Announcement'}</span>
-                        <strong style={{ color: '#002B49', fontSize: 13.5 }}>
-                          {ann.advisorDisplayName || ann.advisorUsername}
-                        </strong>
-                        <span className="muted small">· Group {ann.groupName}</span>
-                      </div>
-                      <span className="muted small">{formatDateTime(ann.createdAt)}</span>
-                    </div>
-                    <div className="msg-ann-card-body">{ann.content}</div>
-                    <div className="msg-ann-card-footer">
-                      <span className="muted small">Broadcast announcement</span>
-                      <button
-                        type="button"
-                        className="btn btn-mini"
-                        onClick={() => setActiveTab('direct')}
-                      >
-                        Reply in Direct Chat →
-                      </button>
-                    </div>
-                  </article>
-                ))
               )}
             </div>
-          </>
-        )}
-      </section>
+
+            <div className="msg-stream">
+              {(dialog.messages || []).length === 0 ? (
+                <div style={{ margin: 'auto', textAlign: 'center', maxWidth: 380 }}>
+                  <div style={{ fontWeight: 600, marginBottom: 4 }}>
+                    Start a conversation with {advisor?.display_name || advisor?.username}
+                  </div>
+                  <div className="t-meta">
+                    Ask questions about your study plan, course prerequisites, or registration schedule.
+                  </div>
+                </div>
+              ) : (
+                dialog.messages.map((m) => (
+                  <div
+                    key={m.id}
+                    style={{
+                      display: 'flex',
+                      justifyContent: m.isMine ? 'flex-end' : 'flex-start',
+                    }}
+                  >
+                    <div
+                      style={{
+                        maxWidth: '68%',
+                        padding: '10px 14px',
+                        borderRadius: 10,
+                        background: m.isMine ? 'var(--accent)' : 'var(--bg-surface)',
+                        color: m.isMine ? '#FFFFFF' : 'var(--text-primary)',
+                        border: m.isMine ? 'none' : '1px solid var(--border)',
+                      }}
+                    >
+                      <div style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+                        {m.content}
+                      </div>
+                      <div
+                        style={{
+                          fontSize: 11,
+                          opacity: 0.72,
+                          textAlign: 'right',
+                          marginTop: 4,
+                        }}
+                      >
+                        {formatDateTime(m.createdAt)}
+                        {m.isMine ? (m.isRead ? ' · Read' : ' · Sent') : ''}
+                      </div>
+                    </div>
+                  </div>
+                ))
+              )}
+              <div ref={bottomRef} />
+            </div>
+
+            <form
+              onSubmit={handleSend}
+              style={{
+                padding: '12px 16px',
+                borderTop: '1px solid var(--border)',
+                background: 'var(--bg-surface)',
+                display: 'flex',
+                gap: 8,
+                alignItems: 'flex-end',
+              }}
+            >
+              <textarea
+                className="txt"
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                onKeyDown={handleKeyDown}
+                maxLength={2000}
+                rows={1}
+                placeholder={`Write a message to ${advisor?.display_name || advisor?.username || 'your advisor'}... (Max 2000 chars)`}
+                disabled={sending}
+                style={{ flex: 1, minHeight: 38, maxHeight: 110 }}
+              />
+              <button
+                type="submit"
+                className="btn btn-primary"
+                style={{ height: 38 }}
+                disabled={!draft.trim() || sending}
+              >
+                {sending ? 'Sending…' : 'Send'}
+              </button>
+            </form>
+          </section>
+        )
+      ) : (
+        <section className="card">
+          <div className="card-head">
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <h2 className="t-section">
+                {group ? `${group.name} — Group Announcements` : 'Group Announcements'}
+              </h2>
+              <span className="pill pill-neutral">Announcement Channel</span>
+            </div>
+            {annData?.group && (
+              <span className="t-meta">
+                {annData.group.program} · Year {annData.group.study_year}
+              </span>
+            )}
+          </div>
+
+          <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            {loadingAnns && !annData ? (
+              <span className="t-meta">Loading announcements…</span>
+            ) : !annData?.group ? (
+              <span className="t-meta">
+                Group announcements appear here once you are enrolled in an academic group.
+              </span>
+            ) : (annData.announcements || []).length === 0 ? (
+              <span className="t-meta">
+                No announcements published for your group yet.
+              </span>
+            ) : (
+              annData.announcements.map((ann) => (
+                <article
+                  key={ann.id}
+                  style={{
+                    padding: '14px 16px',
+                    border: '1px solid var(--border)',
+                    borderRadius: 8,
+                    background: 'var(--bg-subtle)',
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: 8,
+                      flexWrap: 'wrap',
+                      marginBottom: 8,
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      <span className="pill pill-accent">{ann.badge || 'Announcement'}</span>
+                      <span style={{ fontWeight: 600 }}>
+                        {ann.advisorDisplayName || ann.advisorUsername}
+                      </span>
+                      <span className="t-meta">· Group {ann.groupName}</span>
+                    </div>
+                    <span className="t-meta">{formatDateTime(ann.createdAt)}</span>
+                  </div>
+
+                  <div style={{ whiteSpace: 'pre-wrap', marginBottom: 10 }}>{ann.content}</div>
+
+                  <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => setActiveTab('direct')}
+                    >
+                      Reply in Direct Chat →
+                    </button>
+                  </div>
+                </article>
+              ))
+            )}
+          </div>
+        </section>
+      )}
     </div>
   );
 }
@@ -505,8 +490,8 @@ function AdvisorMessagesView() {
   const [inbox, setInbox] = useState({ groups: [], students: [], totalUnread: 0 });
   const [loadingInbox, setLoadingInbox] = useState(true);
 
-  const [selectedGroupId, setSelectedGroupId] = useState('all'); // 'all' | number
-  const [panelMode, setPanelMode] = useState('dialogs'); // 'dialogs' | 'announcements'
+  const [selectedGroupId, setSelectedGroupId] = useState('all');
+  const [panelMode, setPanelMode] = useState('dialogs');
   const [searchQuery, setSearchQuery] = useState('');
 
   const [selectedStudentUsername, setSelectedStudentUsername] = useState(null);
@@ -558,7 +543,6 @@ function AdvisorMessagesView() {
         const res = await api.getAdvisorThread(studentUsername);
         setThread(res);
 
-        // Immediately clear unreadCount for this student in local inbox state (US27 Scenario 2)
         setInbox((prev) => {
           let cleared = 0;
           const nextStudents = (prev.students || []).map((s) => {
@@ -627,7 +611,6 @@ function AdvisorMessagesView() {
     }
   }, [panelMode, annGroupId, loadGroupAnnouncements]);
 
-  // Live 2.5s sync refresh while advisor is on /messages
   useEffect(() => {
     const tick = () => {
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
@@ -640,7 +623,15 @@ function AdvisorMessagesView() {
     };
     const timer = setInterval(tick, 2500);
     return () => clearInterval(timer);
-  }, [panelMode, selectedStudentUsername, annGroupId, syncVersion, loadInbox, loadStudentThread, loadGroupAnnouncements]);
+  }, [
+    panelMode,
+    selectedStudentUsername,
+    annGroupId,
+    syncVersion,
+    loadInbox,
+    loadStudentThread,
+    loadGroupAnnouncements,
+  ]);
 
   const threadMsgCount = thread?.messages?.length || 0;
   useEffect(() => {
@@ -709,7 +700,7 @@ function AdvisorMessagesView() {
       if (res?.announcement) {
         setGroupAnns((prev) => [res.announcement, ...(prev || [])]);
       }
-      toast.success('Announcement broadcast to group!');
+      toast.success('Announcement published to group');
     } catch (err) {
       toast.error(err?.message || 'Failed to broadcast announcement');
     } finally {
@@ -721,99 +712,101 @@ function AdvisorMessagesView() {
   const currentAnnGroup = inbox.groups.find((g) => Number(g.id) === Number(annGroupId)) || null;
 
   return (
-    <div className="msg-shell msg-shell-advisor">
-      {/* Left Sidebar: Groups, Mode Switcher, and Sorted Student List */}
-      <aside className="msg-sidebar msg-sidebar-wide">
-        <div className="msg-sidebar-header">
-          <div>
-            <h2 className="msg-sidebar-title">
-              Advisor Inbox
-              {inbox.totalUnread > 0 && (
-                <span className="msg-unread-badge" style={{ marginLeft: 8 }}>
-                  {inbox.totalUnread}
-                </span>
-              )}
-            </h2>
-            <p className="msg-sidebar-sub">Assigned groups, dialogs & academic snapshots</p>
-          </div>
-          <button
-            type="button"
-            className="btn btn-mini"
-            onClick={() => navigate('/profile')}
-            title="Configure Office Hours & Availability"
-          >
-            🕒 Office Hours
-          </button>
+    <div className="stack-v">
+      <div className="page-head" style={{ marginBottom: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <h1 className="t-page">Advisor Workspace</h1>
+          {inbox.totalUnread > 0 && (
+            <span className="pill pill-accent">{inbox.totalUnread} unread</span>
+          )}
         </div>
 
-        {/* Group Filter Chips */}
-        {inbox.groups.length > 0 && (
-          <div className="msg-group-chips">
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+          <div className="seg">
             <button
               type="button"
-              className={`msg-group-chip ${selectedGroupId === 'all' ? 'is-active' : ''}`}
-              onClick={() => setSelectedGroupId('all')}
+              className={`seg-btn ${panelMode === 'dialogs' ? 'active' : ''}`}
+              onClick={() => setPanelMode('dialogs')}
             >
-              All Groups ({inbox.students.length})
+              Student Conversations
             </button>
-            {inbox.groups.map((g) => (
-              <button
-                key={g.id}
-                type="button"
-                className={`msg-group-chip ${Number(selectedGroupId) === Number(g.id) ? 'is-active' : ''}`}
-                onClick={() => setSelectedGroupId(g.id)}
-              >
-                <span>{g.name}</span>
-                {g.unreadCount > 0 && <span className="msg-chip-badge">{g.unreadCount}</span>}
-              </button>
-            ))}
+            <button
+              type="button"
+              className={`seg-btn ${panelMode === 'announcements' ? 'active' : ''}`}
+              onClick={() => setPanelMode('announcements')}
+            >
+              Group Announcements (Broadcast)
+            </button>
           </div>
-        )}
-
-        {/* Mode Switcher */}
-        <div className="msg-mode-tabs">
           <button
             type="button"
-            className={`msg-mode-tab ${panelMode === 'dialogs' ? 'is-active' : ''}`}
-            onClick={() => setPanelMode('dialogs')}
+            className="btn btn-sm"
+            onClick={() => navigate('/profile')}
           >
-            💬 Student Dialogs
-          </button>
-          <button
-            type="button"
-            className={`msg-mode-tab ${panelMode === 'announcements' ? 'is-active' : ''}`}
-            onClick={() => setPanelMode('announcements')}
-          >
-            📢 Group Announcements
+            Configure Office Hours
           </button>
         </div>
+      </div>
 
-        {panelMode === 'dialogs' ? (
-          <>
-            <div className="msg-search-box">
+      {panelMode === 'dialogs' ? (
+        <div className="msg-shell msg-shell-advisor">
+          {/* Left Student List */}
+          <aside className="msg-sidebar">
+            <div
+              style={{
+                padding: '10px 12px',
+                borderBottom: '1px solid var(--border)',
+                background: 'var(--bg-surface)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 8,
+              }}
+            >
+              <select
+                className="sel"
+                value={selectedGroupId}
+                onChange={(e) => setSelectedGroupId(e.target.value)}
+                style={{ width: '100%' }}
+              >
+                <option value="all">All Assigned Groups ({inbox.students.length})</option>
+                {inbox.groups.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.name} ({g.program}){g.unreadCount > 0 ? ` · ${g.unreadCount} unread` : ''}
+                  </option>
+                ))}
+              </select>
+
               <input
+                className="inp"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search student by name, login, or group…"
+                placeholder="Search student name or login..."
+                style={{ width: '100%' }}
               />
             </div>
 
-            <div className="msg-student-list">
+            <div
+              style={{
+                flex: 1,
+                overflowY: 'auto',
+                padding: 10,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 6,
+              }}
+            >
               {loadingInbox ? (
-                <p className="muted small" style={{ padding: '1rem', textAlign: 'center' }}>
+                <div className="t-meta" style={{ padding: 14, textAlign: 'center' }}>
                   Loading assigned students…
-                </p>
+                </div>
               ) : inbox.groups.length === 0 ? (
-                <div style={{ padding: '1.25rem', textAlign: 'center' }}>
-                  <p style={{ fontWeight: 700, color: '#002B49', marginBottom: 4 }}>No Assigned Groups</p>
-                  <p className="muted small" style={{ margin: 0 }}>
-                    An administrator has not assigned any study groups to your advisor account yet.
-                  </p>
+                <div className="t-meta" style={{ padding: 14, textAlign: 'center' }}>
+                  No study groups assigned to your advisor account yet.
                 </div>
               ) : filteredStudents.length === 0 ? (
-                <p className="muted small" style={{ padding: '1rem', textAlign: 'center' }}>
+                <div className="t-meta" style={{ padding: 14, textAlign: 'center' }}>
                   No students match your filter.
-                </p>
+                </div>
               ) : (
                 filteredStudents.map((s) => {
                   const isSelected =
@@ -825,389 +818,475 @@ function AdvisorMessagesView() {
                     <button
                       key={s.username}
                       type="button"
-                      className={`msg-student-row ${isSelected ? 'is-active' : ''} ${s.unreadCount > 0 ? 'has-unread' : ''}`}
-                      onClick={() => {
-                        setSelectedStudentUsername(s.username);
-                        setPanelMode('dialogs');
+                      onClick={() => setSelectedStudentUsername(s.username)}
+                      style={{
+                        width: '100%',
+                        padding: '10px 12px',
+                        borderRadius: 8,
+                        cursor: 'pointer',
+                        textAlign: 'left',
+                        border: `1px solid ${isSelected ? 'var(--accent-border)' : 'var(--border)'}`,
+                        background: isSelected ? 'var(--accent-soft)' : 'var(--bg-surface)',
                       }}
                     >
-                      <div className="msg-student-row-top">
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
+                      <div
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          gap: 8,
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
                           <AvatarCircle
                             name={s.display_name || s.username}
                             avatarUrl={s.avatar_url}
-                            size={36}
-                            bg="#002B49"
+                            size={30}
                           />
-                          <div style={{ minWidth: 0, textAlign: 'left' }}>
-                            <div className="msg-student-name">
+                          <div style={{ minWidth: 0 }}>
+                            <div
+                              style={{
+                                fontWeight: 600,
+                                whiteSpace: 'nowrap',
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                              }}
+                            >
                               {s.display_name || s.username}
                             </div>
-                            <div className="msg-student-login">
-                              @{s.username} · <span className="msg-mini-group">{s.groupName}</span>
+                            <div className="t-meta">
+                              @{s.username} · {s.groupName} · GPA {snap.gpaFormatted || '—'} ·{' '}
+                              {snap.semesterLoadEcts ?? 0} ECTS
                             </div>
                           </div>
                         </div>
                         {s.unreadCount > 0 && (
-                          <span className="msg-unread-badge">{s.unreadCount}</span>
+                          <span className="pill pill-accent">{s.unreadCount}</span>
                         )}
                       </div>
 
                       {s.lastMessage && (
-                        <div className="msg-student-preview">
-                          <span>
-                            {s.lastMessage.isMine ? 'You: ' : ''}
-                            {s.lastMessage.preview}
-                          </span>
-                          <span className="msg-preview-time">
-                            {formatDateTime(s.lastMessage.createdAt)}
-                          </span>
+                        <div
+                          className="t-meta"
+                          style={{
+                            marginTop: 5,
+                            whiteSpace: 'nowrap',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                          }}
+                        >
+                          {s.lastMessage.isMine ? 'You: ' : ''}
+                          {s.lastMessage.preview}
                         </div>
                       )}
-
-                      <div className="msg-snapshot-pills">
-                        <span>GPA: <strong>{snap.gpaFormatted || '—'}</strong></span>
-                        <span>Load: <strong>{snap.semesterLoadEcts ?? 0} ECTS</strong></span>
-                        <span>Recs: <strong>{snap.lastRecommendationAt ? formatShortDate(snap.lastRecommendationAt) : '—'}</strong></span>
-                      </div>
                     </button>
                   );
                 })
               )}
             </div>
-          </>
-        ) : (
-          <div className="msg-student-list" style={{ padding: '0.75rem' }}>
-            <p className="small muted" style={{ margin: '0 0 0.6rem 0', fontWeight: 600 }}>
-              Select a group to view or publish announcements:
-            </p>
-            {inbox.groups.length === 0 ? (
-              <p className="muted small">No groups assigned.</p>
-            ) : (
-              inbox.groups.map((g) => (
-                <button
-                  key={g.id}
-                  type="button"
-                  className={`msg-channel-item ${Number(annGroupId) === Number(g.id) ? 'is-active' : ''}`}
-                  onClick={() => setAnnGroupId(g.id)}
-                  style={{ marginBottom: 6 }}
-                >
-                  <div className="msg-avatar" style={{ width: 36, height: 36, backgroundColor: '#0070BA' }}>
-                    <span>📢</span>
-                  </div>
-                  <div className="msg-channel-meta">
-                    <div className="msg-channel-top">
-                      <span className="msg-channel-name">{g.name}</span>
-                      <span className="muted small">{g.memberCount} students</span>
-                    </div>
-                    <div className="msg-channel-sub">
-                      {g.program} · Year {g.study_year}
-                    </div>
-                  </div>
-                </button>
-              ))
-            )}
-          </div>
-        )}
-      </aside>
+          </aside>
 
-      {/* Right Main Panel */}
-      <section className="msg-main">
-        {panelMode === 'dialogs' ? (
-          !selectedStudentUsername ? (
-            <div className="msg-empty-state">
-              <h3>Select a Student Conversation</h3>
-              <p className="muted">
-                Choose a student from your assigned groups on the left to review their read-only academic snapshot and reply to messages.
-              </p>
-            </div>
-          ) : loadingThread && !thread ? (
-            <div className="msg-empty-state">
-              <p className="muted">Loading student thread…</p>
-            </div>
-          ) : thread ? (
-            <>
-              <header className="msg-chat-header">
-                <div className="msg-chat-header-main">
-                  <AvatarCircle
-                    name={thread.student?.display_name || thread.student?.username}
-                    avatarUrl={thread.student?.avatar_url}
-                    size={44}
-                    bg="#002B49"
-                  />
-                  <div className="msg-chat-header-info">
-                    <div className="msg-chat-title-row">
-                      <span className="msg-chat-title">
-                        {thread.student?.display_name || thread.student?.username}
-                      </span>
-                      <span className="muted small">@{thread.student?.username}</span>
-                      <PresenceBadge presence={thread.student?.presence} />
-                    </div>
-                    <div className="msg-chat-subtitle">
-                      Group {thread.student?.groupName} · {thread.student?.program} (Year {thread.student?.studyYear})
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    className="btn"
-                    onClick={() => setShowSnapshotModal(true)}
-                    style={{ marginLeft: 'auto', fontWeight: 600 }}
-                  >
-                    📊 Academic Snapshot
-                  </button>
+          {/* Right Student Thread */}
+          <section className="msg-main">
+            {!selectedStudentUsername ? (
+              <div style={{ margin: 'auto', textAlign: 'center', maxWidth: 400, padding: 24 }}>
+                <div style={{ fontWeight: 600, marginBottom: 4 }}>
+                  Select a Student Conversation
                 </div>
-
-                {/* Read-Only Academic Snapshot Bar (US27) */}
-                {activeSnap && (
-                  <div className="msg-snapshot-banner">
-                    <span className="msg-readonly-tag">READ-ONLY SNAPSHOT</span>
-                    <span>
-                      GPA: <strong>{activeSnap.gpaFormatted}</strong>
-                    </span>
-                    <span>
-                      Current Load: <strong>{activeSnap.semesterLoadEcts} ECTS</strong> ({activeSnap.plannedCoursesCount} courses)
-                    </span>
-                    <span>
-                      Last Recommendation: <strong>{formatShortDate(activeSnap.lastRecommendationAt)}</strong>
-                    </span>
-                  </div>
-                )}
-              </header>
-
-              <div className="msg-stream">
-                {(thread.messages || []).length === 0 ? (
-                  <div className="msg-empty-thread">
-                    <p style={{ fontWeight: 700, color: '#002B49', marginBottom: 4 }}>
-                      No messages with {thread.student?.display_name || thread.student?.username} yet
-                    </p>
-                    <p className="muted small" style={{ margin: 0 }}>
-                      Send a message below to start advising this student.
-                    </p>
-                  </div>
-                ) : (
-                  thread.messages.map((m) => (
-                    <div
-                      key={m.id}
-                      className={`msg-bubble-row ${m.isMine ? 'is-mine' : 'is-theirs'}`}
-                    >
-                      <div className={`msg-bubble ${m.isMine ? 'bubble-mine' : 'bubble-theirs'}`}>
-                        <div className="msg-bubble-content">{m.content}</div>
-                        <div className="msg-bubble-meta">
-                          <span>{formatDateTime(m.createdAt)}</span>
-                          {m.isMine && (
-                            <span className="msg-read-flag">
-                              {m.isRead ? '· Read ✓✓' : '· Sent ✓'}
-                            </span>
-                          )}
+                <div className="t-meta">
+                  Choose a student from your assigned groups on the left to review their read-only academic snapshot and reply to messages.
+                </div>
+              </div>
+            ) : loadingThread && !thread ? (
+              <div style={{ margin: 'auto' }} className="t-meta">
+                Loading student thread…
+              </div>
+            ) : thread ? (
+              <>
+                <header
+                  style={{
+                    padding: '12px 18px',
+                    borderBottom: '1px solid var(--border)',
+                    background: 'var(--bg-surface)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 8,
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: 10,
+                      flexWrap: 'wrap',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                      <AvatarCircle
+                        name={thread.student?.display_name || thread.student?.username}
+                        avatarUrl={thread.student?.avatar_url}
+                        size={36}
+                      />
+                      <div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                          <span style={{ fontWeight: 600 }}>
+                            {thread.student?.display_name || thread.student?.username}
+                          </span>
+                          <span className="t-meta">@{thread.student?.username}</span>
+                          <PresenceBadge presence={thread.student?.presence} />
+                        </div>
+                        <div className="t-meta">
+                          Group {thread.student?.groupName} · {thread.student?.program} (Year{' '}
+                          {thread.student?.studyYear})
                         </div>
                       </div>
                     </div>
-                  ))
-                )}
-                <div ref={bottomRef} />
-              </div>
 
-              <form className="msg-composer" onSubmit={handleSendReply}>
-                <div className="msg-emoji-bar">
-                  {QUICK_EMOJIS.map((em) => (
                     <button
-                      key={em}
                       type="button"
-                      className="msg-emoji-btn"
-                      onClick={() => setReplyDraft((prev) => (prev.length < 1998 ? `${prev}${em}` : prev))}
-                      title={`Insert ${em}`}
+                      className="btn btn-sm"
+                      onClick={() => setShowSnapshotModal(true)}
                     >
-                      {em}
+                      Academic Snapshot
                     </button>
-                  ))}
-                  <span className="msg-char-counter">{replyDraft.length} / 2000</span>
+                  </div>
+
+                  {activeSnap && (
+                    <div
+                      style={{
+                        padding: '6px 10px',
+                        borderRadius: 6,
+                        background: 'var(--bg-subtle)',
+                        border: '1px solid var(--border)',
+                        display: 'flex',
+                        gap: 16,
+                        flexWrap: 'wrap',
+                      }}
+                      className="t-meta"
+                    >
+                      <span>
+                        <strong style={{ color: 'var(--text-primary)' }}>Read-Only Snapshot</strong>
+                      </span>
+                      <span>
+                        GPA: <strong style={{ color: 'var(--text-primary)' }}>{activeSnap.gpaFormatted}</strong>
+                      </span>
+                      <span>
+                        Current Load:{' '}
+                        <strong style={{ color: 'var(--text-primary)' }}>
+                          {activeSnap.semesterLoadEcts} ECTS
+                        </strong>{' '}
+                        ({activeSnap.plannedCoursesCount} courses)
+                      </span>
+                      <span>
+                        Last Recommendation:{' '}
+                        <strong style={{ color: 'var(--text-primary)' }}>
+                          {formatShortDate(activeSnap.lastRecommendationAt)}
+                        </strong>
+                      </span>
+                    </div>
+                  )}
+                </header>
+
+                <div className="msg-stream">
+                  {(thread.messages || []).length === 0 ? (
+                    <div style={{ margin: 'auto', textAlign: 'center', maxWidth: 360 }}>
+                      <div style={{ fontWeight: 600, marginBottom: 4 }}>
+                        No messages with {thread.student?.display_name || thread.student?.username} yet
+                      </div>
+                      <div className="t-meta">
+                        Send a message below to start advising this student.
+                      </div>
+                    </div>
+                  ) : (
+                    thread.messages.map((m) => (
+                      <div
+                        key={m.id}
+                        style={{
+                          display: 'flex',
+                          justifyContent: m.isMine ? 'flex-end' : 'flex-start',
+                        }}
+                      >
+                        <div
+                          style={{
+                            maxWidth: '68%',
+                            padding: '10px 14px',
+                            borderRadius: 10,
+                            background: m.isMine ? 'var(--accent)' : 'var(--bg-surface)',
+                            color: m.isMine ? '#FFFFFF' : 'var(--text-primary)',
+                            border: m.isMine ? 'none' : '1px solid var(--border)',
+                          }}
+                        >
+                          <div style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+                            {m.content}
+                          </div>
+                          <div
+                            style={{
+                              fontSize: 11,
+                              opacity: 0.72,
+                              textAlign: 'right',
+                              marginTop: 4,
+                            }}
+                          >
+                            {formatDateTime(m.createdAt)}
+                            {m.isMine ? (m.isRead ? ' · Read' : ' · Sent') : ''}
+                          </div>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                  <div ref={bottomRef} />
                 </div>
-                <div className="msg-composer-row">
+
+                <form
+                  onSubmit={handleSendReply}
+                  style={{
+                    padding: '12px 16px',
+                    borderTop: '1px solid var(--border)',
+                    background: 'var(--bg-surface)',
+                    display: 'flex',
+                    gap: 8,
+                    alignItems: 'flex-end',
+                  }}
+                >
                   <textarea
+                    className="txt"
                     value={replyDraft}
                     onChange={(e) => setReplyDraft(e.target.value)}
                     onKeyDown={handleReplyKeyDown}
                     maxLength={2000}
-                    rows={2}
-                    placeholder={`Reply to ${thread.student?.display_name || thread.student?.username}... (Enter to send, Shift+Enter for new line)`}
+                    rows={1}
+                    placeholder={`Reply to ${thread.student?.display_name || thread.student?.username}...`}
                     disabled={sendingReply}
+                    style={{ flex: 1, minHeight: 38, maxHeight: 110 }}
                   />
                   <button
                     type="submit"
-                    className="btn btn-primary msg-send-btn"
+                    className="btn btn-primary"
+                    style={{ height: 38 }}
                     disabled={!replyDraft.trim() || sendingReply}
                   >
                     {sendingReply ? 'Sending…' : 'Send'}
                   </button>
-                </div>
-              </form>
-            </>
-          ) : null
-        ) : (
-          /* Advisor Group Announcements Broadcast Panel (US29) */
-          <>
-            <header className="msg-chat-header">
-              <div className="msg-chat-header-main">
-                <div className="msg-avatar" style={{ width: 44, height: 44, backgroundColor: '#0070BA' }}>
-                  <span>📢</span>
-                </div>
-                <div className="msg-chat-header-info">
-                  <div className="msg-chat-title-row">
-                    <span className="msg-chat-title">
-                      {currentAnnGroup
-                        ? `Group ${currentAnnGroup.name} — Announcements`
-                        : 'Group Announcements'}
-                    </span>
-                    <span className="msg-ann-badge">Broadcast</span>
-                  </div>
-                  <div className="msg-chat-subtitle">
-                    {currentAnnGroup
-                      ? `${currentAnnGroup.program} · Year ${currentAnnGroup.study_year} · ${currentAnnGroup.memberCount} enrolled students`
-                      : 'Select an assigned group to broadcast announcements'}
-                  </div>
-                </div>
-              </div>
-            </header>
-
-            <div className="msg-stream">
-              {currentAnnGroup && (
-                <form className="msg-ann-compose-card" onSubmit={handleSendAnnouncement}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                    <strong style={{ color: '#002B49', fontSize: 13.5 }}>
-                      New Announcement to {currentAnnGroup.name}
-                    </strong>
-                    <span className="msg-char-counter">{annDraft.length} / 2000</span>
-                  </div>
-                  <textarea
-                    value={annDraft}
-                    onChange={(e) => setAnnDraft(e.target.value)}
-                    maxLength={2000}
-                    rows={3}
-                    placeholder="e.g. Group advising meeting on Friday at 14:00 in Room F-302. Please review your semester course plan beforehand."
-                    disabled={sendingAnn}
-                    style={{ width: '100%', resize: 'vertical' }}
-                  />
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 8, flexWrap: 'wrap', gap: 8 }}>
-                    <div className="msg-emoji-bar" style={{ margin: 0 }}>
-                      {QUICK_EMOJIS.map((em) => (
-                        <button
-                          key={em}
-                          type="button"
-                          className="msg-emoji-btn"
-                          onClick={() => setAnnDraft((prev) => (prev.length < 1998 ? `${prev}${em}` : prev))}
-                        >
-                          {em}
-                        </button>
-                      ))}
-                    </div>
-                    <button
-                      type="submit"
-                      className="btn btn-primary"
-                      disabled={!annDraft.trim() || sendingAnn}
-                    >
-                      {sendingAnn ? 'Sending…' : 'Send Announcement'}
-                    </button>
-                  </div>
                 </form>
-              )}
+              </>
+            ) : null}
+          </section>
+        </div>
+      ) : (
+        /* Group Announcements Broadcast View (US29) */
+        <div className="stack-v">
+          <section className="card">
+            <div className="card-head">
+              <h2 className="t-section">Publish Group Announcement</h2>
+              <span className="pill pill-accent">Broadcast</span>
+            </div>
 
+            <form
+              className="card-body"
+              onSubmit={handleSendAnnouncement}
+              style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
+            >
+              <div>
+                <label className="t-label">Target Group</label>
+                <select
+                  className="sel"
+                  value={annGroupId || ''}
+                  onChange={(e) => setAnnGroupId(Number(e.target.value))}
+                  style={{ width: '100%', maxWidth: 360 }}
+                >
+                  {inbox.groups.length === 0 && <option value="">No assigned groups</option>}
+                  {inbox.groups.map((g) => (
+                    <option key={g.id} value={g.id}>
+                      {g.name} — {g.program} ({g.memberCount} students)
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="t-label">
+                  Message ({annDraft.length} / 2000)
+                </label>
+                <textarea
+                  className="txt"
+                  value={annDraft}
+                  onChange={(e) => setAnnDraft(e.target.value)}
+                  maxLength={2000}
+                  rows={3}
+                  placeholder="Write an official announcement for enrolled students in this group..."
+                  disabled={sendingAnn || !currentAnnGroup}
+                  style={{ width: '100%' }}
+                />
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                <button
+                  type="submit"
+                  className="btn btn-primary"
+                  disabled={!annDraft.trim() || sendingAnn || !currentAnnGroup}
+                >
+                  {sendingAnn ? 'Publishing…' : 'Publish Announcement'}
+                </button>
+              </div>
+            </form>
+          </section>
+
+          <section className="card">
+            <div className="card-head">
+              <h2 className="t-section">
+                Sent Announcements{currentAnnGroup ? ` — ${currentAnnGroup.name}` : ''}
+              </h2>
+            </div>
+
+            <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               {loadingGroupAnns ? (
-                <p className="muted" style={{ textAlign: 'center', marginTop: '1.5rem' }}>
-                  Loading group announcements…
-                </p>
+                <span className="t-meta">Loading group announcements…</span>
               ) : groupAnns.length === 0 ? (
-                <div className="msg-empty-thread">
-                  <p style={{ fontWeight: 700, color: '#002B49', marginBottom: 4 }}>
-                    No Announcements Sent Yet
-                  </p>
-                  <p className="muted small" style={{ margin: 0 }}>
-                    Broadcast messages sent to this group will display live delivery and student read statistics here.
-                  </p>
-                </div>
+                <span className="t-meta">No announcements published for this group yet.</span>
               ) : (
                 groupAnns.map((ann) => (
-                  <article key={ann.id} className="msg-ann-card">
-                    <div className="msg-ann-card-top">
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                        <span className="msg-ann-badge">{ann.badge || 'Announcement'}</span>
-                        <strong style={{ color: '#002B49', fontSize: 13.5 }}>Group {ann.groupName}</strong>
+                  <article
+                    key={ann.id}
+                    style={{
+                      padding: '14px 16px',
+                      border: '1px solid var(--border)',
+                      borderRadius: 8,
+                      background: 'var(--bg-subtle)',
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: 8,
+                        flexWrap: 'wrap',
+                        marginBottom: 8,
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <span className="pill pill-accent">{ann.badge || 'Announcement'}</span>
+                        <span style={{ fontWeight: 600 }}>Group {ann.groupName}</span>
                       </div>
-                      <span className="muted small">{formatDateTime(ann.createdAt)}</span>
+                      <span className="t-meta">{formatDateTime(ann.createdAt)}</span>
                     </div>
-                    <div className="msg-ann-card-body">{ann.content}</div>
-                    <div className="msg-ann-card-footer">
-                      <div className="msg-delivery-stats">
-                        <span>Delivered: <strong>{ann.deliveredCount}</strong></span>
-                        <span style={{ color: '#00A859' }}>
-                          Read: <strong>{ann.readCount} / {ann.deliveredCount}</strong>
-                        </span>
-                        {ann.unreadCount > 0 && (
-                          <span className="muted">Pending: {ann.unreadCount}</span>
-                        )}
-                      </div>
+
+                    <div style={{ whiteSpace: 'pre-wrap', marginBottom: 8 }}>{ann.content}</div>
+
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        gap: 8,
+                        flexWrap: 'wrap',
+                        paddingTop: 8,
+                        borderTop: '1px solid var(--border)',
+                      }}
+                      className="t-meta"
+                    >
+                      <span>
+                        Delivered:{' '}
+                        <strong style={{ color: 'var(--text-primary)' }}>{ann.deliveredCount}</strong>
+                        {' · '}Read:{' '}
+                        <strong style={{ color: 'var(--ok-text)' }}>
+                          {ann.readCount} / {ann.deliveredCount}
+                        </strong>
+                        {ann.unreadCount > 0 ? ` · Pending: ${ann.unreadCount}` : ''}
+                      </span>
                       {Array.isArray(ann.readers) && ann.readers.length > 0 && (
-                        <span className="muted small">
-                          Read by: {ann.readers.map((r) => r.username).join(', ')}
-                        </span>
+                        <span>Read by: {ann.readers.map((r) => r.username).join(', ')}</span>
                       )}
                     </div>
                   </article>
                 ))
               )}
             </div>
-          </>
-        )}
-      </section>
+          </section>
+        </div>
+      )}
 
       {/* Read-Only Academic Snapshot Modal (US27) */}
       {showSnapshotModal && thread && activeSnap && (
-        <div className="msg-modal-backdrop" onClick={() => setShowSnapshotModal(false)}>
-          <div className="msg-modal-card" onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
+        <div className="modal-backdrop" onClick={() => setShowSnapshotModal(false)}>
+          <div className="modal-card modal-card-lg" onClick={(e) => e.stopPropagation()}>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: 12,
+                marginBottom: 14,
+              }}
+            >
               <div>
-                <h3 style={{ margin: 0, fontSize: 16, color: '#002B49' }}>
-                  Student Academic Snapshot
+                <h3 className="t-section">
+                  {thread.student?.display_name || thread.student?.username} — Academic Snapshot
                 </h3>
-                <div className="muted small">
-                  {thread.student?.display_name || thread.student?.username} (@{thread.student?.username}) · Group {thread.student?.groupName}
+                <div className="t-meta" style={{ marginTop: 2 }}>
+                  @{thread.student?.username} · Group {thread.student?.groupName} ·{' '}
+                  {thread.student?.program}
                 </div>
               </div>
-              <span className="msg-readonly-tag">READ-ONLY</span>
+              <span className="pill pill-neutral">Read-Only</span>
             </div>
 
-            <div className="msg-snapshot-grid">
-              <div className="msg-snapshot-metric">
-                <span className="muted small">Cumulative GPA</span>
-                <strong>{activeSnap.gpaFormatted}</strong>
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+                gap: 12,
+                marginBottom: 16,
+              }}
+            >
+              <div className="card" style={{ padding: '12px 14px' }}>
+                <div className="t-meta">Cumulative GPA</div>
+                <div className="t-kpi" style={{ fontSize: 20, marginTop: 4 }}>
+                  {activeSnap.gpaFormatted}
+                </div>
               </div>
-              <div className="msg-snapshot-metric">
-                <span className="muted small">Current Semester Load</span>
-                <strong>{activeSnap.semesterLoadEcts} ECTS</strong>
+              <div className="card" style={{ padding: '12px 14px' }}>
+                <div className="t-meta">Current Semester Load</div>
+                <div className="t-kpi" style={{ fontSize: 20, marginTop: 4 }}>
+                  {activeSnap.semesterLoadEcts} ECTS
+                </div>
               </div>
-              <div className="msg-snapshot-metric">
-                <span className="muted small">Planned / Registered Courses</span>
-                <strong>{activeSnap.plannedCoursesCount}</strong>
+              <div className="card" style={{ padding: '12px 14px' }}>
+                <div className="t-meta">Planned / Registered Courses</div>
+                <div className="t-kpi" style={{ fontSize: 20, marginTop: 4 }}>
+                  {activeSnap.plannedCoursesCount}
+                </div>
               </div>
-              <div className="msg-snapshot-metric">
-                <span className="muted small">Completed Credits</span>
-                <strong>{activeSnap.completedEcts != null ? `${activeSnap.completedEcts} ECTS` : '—'}</strong>
+              <div className="card" style={{ padding: '12px 14px' }}>
+                <div className="t-meta">Completed Credits</div>
+                <div className="t-kpi" style={{ fontSize: 20, marginTop: 4 }}>
+                  {activeSnap.completedEcts != null ? `${activeSnap.completedEcts} ECTS` : '—'}
+                </div>
               </div>
-              <div className="msg-snapshot-metric">
-                <span className="muted small">Current Term</span>
-                <strong>{activeSnap.currentTerm || '—'}</strong>
+              <div className="card" style={{ padding: '12px 14px' }}>
+                <div className="t-meta">Active Term</div>
+                <div style={{ fontWeight: 600, marginTop: 6 }}>
+                  {activeSnap.currentTerm || '—'}
+                </div>
               </div>
-              <div className="msg-snapshot-metric">
-                <span className="muted small">Last Recommendation Activity</span>
-                <strong>{formatShortDate(activeSnap.lastRecommendationAt)}</strong>
+              <div className="card" style={{ padding: '12px 14px' }}>
+                <div className="t-meta">Last Recommendation Activity</div>
+                <div style={{ fontWeight: 600, marginTop: 6 }}>
+                  {formatShortDate(activeSnap.lastRecommendationAt)}
+                </div>
               </div>
             </div>
 
-            <p className="muted small" style={{ marginTop: '0.9rem', marginBottom: '1rem' }}>
-              This academic summary is strictly read-only to support fast advising context. Students remain in control of editing their own schedule plans.
-            </p>
+            <div className="t-meta" style={{ marginBottom: 16 }}>
+              This summary is strictly read-only for advising context. Students manage their own course plans directly.
+            </div>
 
             <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-              <button type="button" className="btn btn-primary" onClick={() => setShowSnapshotModal(false)}>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => setShowSnapshotModal(false)}
+              >
                 Close
               </button>
             </div>
@@ -1225,43 +1304,47 @@ export default function MessagesPage() {
 
   if (me?.demo) {
     return (
-      <main className="page">
-        <div className="card" style={{ maxWidth: 560, margin: '2rem auto', padding: '1.5rem', textAlign: 'center' }}>
-          <h2 style={{ color: '#002B49' }}>Advisor Messaging Unavailable in Demo Mode</h2>
-          <p className="muted">Please sign in with an SDU account to use live advisor chat and group announcements.</p>
-          <button className="btn btn-primary" onClick={() => navigate('/')}>← Back to Planner</button>
+      <section className="card">
+        <div className="card-head">
+          <h2 className="t-section">Advisor Messaging Unavailable in Demo Mode</h2>
         </div>
-      </main>
+        <div className="card-body">
+          <p className="t-meta" style={{ marginBottom: 12 }}>
+            Sign in with an SDU account to use live advisor chat and group announcements.
+          </p>
+          <button type="button" className="btn btn-primary" onClick={() => navigate('/')}>
+            ← Back to Planner
+          </button>
+        </div>
+      </section>
     );
   }
 
   if (role === 'Advisor') {
-    return (
-      <main className="page">
-        <AdvisorMessagesView />
-      </main>
-    );
+    return <AdvisorMessagesView />;
   }
 
   if (role === 'Student') {
-    return (
-      <main className="page">
-        <StudentMessagesView />
-      </main>
-    );
+    return <StudentMessagesView />;
   }
 
   return (
-    <main className="page">
-      <div className="card" style={{ maxWidth: 580, margin: '2rem auto', padding: '1.5rem', textAlign: 'center' }}>
-        <h2 style={{ color: '#002B49' }}>Group & Advisor Assignments</h2>
-        <p className="muted">
-          Direct advisor consultations and group channels are available to Students and Academic Advisors. Manage group assignments in the Admin Panel.
+    <section className="card">
+      <div className="card-head">
+        <h2 className="t-section">Group & Advisor Assignments</h2>
+      </div>
+      <div className="card-body">
+        <p className="t-meta" style={{ marginBottom: 12 }}>
+          Direct advisor consultations and group channels are available to Students and Academic Advisors. Manage group assignments in the Admin Console.
         </p>
-        <button className="btn btn-primary" onClick={() => navigate('/admin')}>
-          Open Admin Panel →
+        <button
+          type="button"
+          className="btn btn-primary"
+          onClick={() => navigate('/admin?tab=groups')}
+        >
+          Open Groups & Advisors →
         </button>
       </div>
-    </main>
+    </section>
   );
 }

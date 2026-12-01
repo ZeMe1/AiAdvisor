@@ -7,7 +7,7 @@ export function ToastProvider({ children }) {
 
   const addToast = useCallback((message, type = 'info', duration = 3500) => {
     setToasts((prev) => {
-      // Защита от спама одинаковыми сообщениями
+      // Prevent duplicate concurrent toast messages
       if (prev.some((t) => t.message === message)) return prev;
 
       const id = Date.now() + Math.random().toString(36).substring(2, 6);
@@ -34,6 +34,13 @@ export function ToastProvider({ children }) {
     [addToast]
   );
 
+  const getDotColor = (type) => {
+    if (type === 'error') return 'var(--err-dot)';
+    if (type === 'warn') return 'var(--warn-dot)';
+    if (type === 'success') return 'var(--ok-dot)';
+    return '#60A5FA';
+  };
+
   return (
     <ToastContext.Provider value={toast}>
       {children}
@@ -41,13 +48,13 @@ export function ToastProvider({ children }) {
         className="toast-container"
         style={{
           position: 'fixed',
-          bottom: '24px',
+          top: '20px',
           right: '24px',
-          zIndex: 9999,
+          zIndex: 130,
           display: 'flex',
           flexDirection: 'column',
           gap: '8px',
-          maxWidth: '380px',
+          maxWidth: '360px',
         }}
       >
         {toasts.map((t) => (
@@ -55,30 +62,26 @@ export function ToastProvider({ children }) {
             key={t.id}
             onClick={() => removeToast(t.id)}
             style={{
+              backgroundColor: '#0C2338',
+              color: '#FFFFFF',
               padding: '10px 14px',
-              borderRadius: '6px',
+              borderRadius: '8px',
               fontSize: '13px',
               fontWeight: 500,
               cursor: 'pointer',
-              boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
+              boxShadow: '0 4px 12px rgba(15, 23, 42, 0.18)',
+              border: '1px solid #18344E',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              gap: '12px',
-              animation: 'fadeIn 0.2s ease-in-out',
-              backgroundColor:
-                t.type === 'error'
-                  ? '#c0392b'
-                  : t.type === 'success'
-                    ? '#27ae60'
-                    : t.type === 'warn'
-                      ? '#d35400'
-                      : '#2980b9',
-              color: '#ffffff',
+              gap: '10px',
             }}
           >
-            <span>{t.message}</span>
-            <span style={{ opacity: 0.7, fontSize: '11px' }}>✕</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <span className="dot" style={{ background: getDotColor(t.type) }} />
+              <span>{t.message}</span>
+            </div>
+            <span style={{ opacity: 0.65, fontSize: '12px' }}>✕</span>
           </div>
         ))}
       </div>

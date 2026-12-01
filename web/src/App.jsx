@@ -40,27 +40,34 @@ export default function App() {
   return (
     <ToastProvider>
       <BrowserRouter>
-        <div className="app">
+        <div className="app-shell">
           <Navbar />
-          {error && (
-            <div className="banner-error" onClick={() => setError(null)}>
-              {error} ✕
-            </div>
-          )}
-          <Routes>
-            <Route path="/" element={<HomePage />} />
-            <Route path="/progress" element={<ProgressPage />} />
-            <Route path="/transcript" element={<ProgressPage initialSection="transcript" />} />
-            <Route path="/recommendations" element={<RecommendationsPage />} />
-            <Route path="/roadmap" element={<RoadmapPage />} />
-            <Route path="/simulation" element={<SimulationPage />} />
-            <Route path="/courses/:code" element={<CoursePage />} />
-            <Route path="/electives/:code" element={<ElectivesPage />} />
-            <Route path="/profile" element={<ProfilePage />} />
-            <Route path="/messages" element={<MessagesPage />} />
-            <Route path="/admin" element={<AdminPage />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
+          <div className="app-workspace">
+            {error && (
+              <div
+                className="alert alert-err"
+                style={{ marginBottom: 16, cursor: 'pointer' }}
+                onClick={() => setError(null)}
+              >
+                <span>{error}</span>
+                <span>✕</span>
+              </div>
+            )}
+            <Routes>
+              <Route path="/" element={<HomePage />} />
+              <Route path="/progress" element={<ProgressPage />} />
+              <Route path="/transcript" element={<ProgressPage initialSection="transcript" />} />
+              <Route path="/recommendations" element={<RecommendationsPage />} />
+              <Route path="/roadmap" element={<RoadmapPage />} />
+              <Route path="/simulation" element={<SimulationPage />} />
+              <Route path="/courses/:code" element={<CoursePage />} />
+              <Route path="/electives/:code" element={<ElectivesPage />} />
+              <Route path="/profile" element={<ProfilePage />} />
+              <Route path="/messages" element={<MessagesPage />} />
+              <Route path="/admin" element={<AdminPage />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </div>
           <AiAssistantChat />
         </div>
       </BrowserRouter>

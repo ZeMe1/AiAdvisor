@@ -22,9 +22,15 @@ export default function ProfilePage() {
   const [savingAvailability, setSavingAvailability] = useState(false);
 
   useEffect(() => {
-    if (!isAdvisor) return;
+    setName(profile?.display_name || '');
+    setAvatar(profile?.avatar_url || '');
+  }, [profile?.display_name, profile?.avatar_url]);
+
+  useEffect(() => {
+    if (!isAdvisor) return undefined;
     let mounted = true;
-    api.getMyPresence()
+    api
+      .getMyPresence()
       .then((res) => {
         if (!mounted || !res) return;
         setOfficeHours(res.officeHours || '');
@@ -65,11 +71,9 @@ export default function ProfilePage() {
             height *= MAX_WIDTH / width;
             width = MAX_WIDTH;
           }
-        } else {
-          if (height > MAX_HEIGHT) {
-            width *= MAX_HEIGHT / height;
-            height = MAX_HEIGHT;
-          }
+        } else if (height > MAX_HEIGHT) {
+          width *= MAX_HEIGHT / height;
+          height = MAX_HEIGHT;
         }
         canvas.width = width;
         canvas.height = height;
@@ -87,7 +91,7 @@ export default function ProfilePage() {
     setBusy(true);
     try {
       await updateProfile({ display_name: name, avatar_url: avatar });
-      toast.success('Profile successfully updated!');
+      toast.success('Profile updated');
     } catch (e) {
       toast.error('Failed to save profile: ' + e.message);
     } finally {
@@ -105,7 +109,7 @@ export default function ProfilePage() {
       });
       setOfficeHours(updated.officeHours || '');
       setResponseTimeNote(updated.responseTimeNote || '');
-      toast.success('Office hours and availability saved!');
+      toast.success('Office hours and availability saved');
     } catch (err) {
       toast.error('Failed to update availability: ' + err.message);
     } finally {
@@ -113,44 +117,73 @@ export default function ProfilePage() {
     }
   };
 
+  const initialLetter = String(name || profile?.username || 'A').trim().charAt(0).toUpperCase() || 'A';
+
   return (
-    <main className="page">
-      <div className="card" style={{ maxWidth: 680, margin: '2rem auto', padding: '1.5rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', marginBottom: '2rem', flexWrap: 'wrap' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-            <button className="btn" onClick={() => navigate('/')}>← Back</button>
-            <h2 style={{ margin: 0, fontSize: '18px', color: '#002B49' }}>My Profile</h2>
+    <div className="stack-v">
+      <div className="page-head" style={{ marginBottom: 0 }}>
+        <div>
+          <h1 className="t-page">My Profile</h1>
+          <div className="t-meta" style={{ marginTop: 2 }}>
+            Manage your display name, profile photo, and academic consultation details
           </div>
-          {isAdvisor && (
-            <button className="btn btn-primary" onClick={() => navigate('/messages')}>
-              Open Advisor Inbox →
-            </button>
-          )}
         </div>
 
-        <div style={{ display: 'flex', gap: '2rem', flexWrap: 'wrap' }}>
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1rem' }}>
+        {isAdvisor && (
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => navigate('/messages')}
+          >
+            Open Advisor Inbox →
+          </button>
+        )}
+      </div>
+
+      {/* Strict Vertical Full-Width Stack: 1. Account & Profile Settings -> 2. Advisor / Office Hours */}
+      <section className="card">
+        <div className="card-head">
+          <h2 className="t-section">Account & Profile Settings</h2>
+          <span className="pill pill-neutral">{profile?.role || 'Student'}</span>
+        </div>
+
+        <div
+          className="card-body"
+          style={{
+            display: 'flex',
+            gap: 24,
+            alignItems: 'flex-start',
+            flexWrap: 'wrap',
+          }}
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
             <div
               style={{
-                width: 120,
-                height: 120,
+                width: 84,
+                height: 84,
                 borderRadius: '50%',
-                backgroundColor: '#eee',
+                background: 'var(--accent)',
+                color: '#FFFFFF',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
+                fontSize: 28,
+                fontWeight: 600,
                 overflow: 'hidden',
-                border: '2px solid #ddd',
+                border: '1px solid var(--border)',
               }}
             >
               {avatar ? (
-                <img src={avatar} alt="Avatar" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                <img
+                  src={avatar}
+                  alt="Avatar"
+                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                />
               ) : (
-                <span style={{ fontSize: '3rem', color: '#999' }}>
-                  {(name || profile?.username || '?')[0].toUpperCase()}
-                </span>
+                initialLetter
               )}
             </div>
+
             <input
               type="file"
               accept="image/*"
@@ -158,114 +191,137 @@ export default function ProfilePage() {
               onChange={handleFileChange}
               style={{ display: 'none' }}
             />
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', width: '100%' }}>
-              <button className="btn" onClick={() => fileInputRef.current?.click()}>
-                Upload photo
+
+            <button
+              type="button"
+              className="btn btn-sm"
+              style={{ width: '100%' }}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              Upload photo
+            </button>
+            {avatar && (
+              <button
+                type="button"
+                className="btn btn-sm btn-danger"
+                style={{ width: '100%' }}
+                onClick={() => setAvatar('')}
+              >
+                Remove photo
               </button>
-              {avatar && (
-                <button className="btn btn-danger" onClick={() => setAvatar('')}>
-                  Delete photo
-                </button>
-              )}
-            </div>
+            )}
           </div>
 
-          <div style={{ flex: 1, minWidth: 250 }}>
-            <div style={{ marginBottom: '1rem' }}>
-              <label className="small muted">SDU Login (username)</label>
-              <input value={profile?.username || ''} disabled style={{ width: '100%', marginTop: '0.5rem' }} />
-            </div>
-
-            <div style={{ marginBottom: '1rem' }}>
-              <label className="small muted">Role</label>
-              <input value={profile?.role || 'Student'} disabled style={{ width: '100%', marginTop: '0.5rem' }} />
-            </div>
-
-            <div style={{ marginBottom: '1rem' }}>
-              <label className="small muted">Display Name</label>
+          <div
+            style={{
+              flex: 1,
+              minWidth: 240,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 12,
+            }}
+          >
+            <div>
+              <label className="t-label">SDU Login</label>
               <input
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Enter your name"
-                style={{ width: '100%', marginTop: '0.5rem' }}
+                className="inp"
+                style={{ width: '100%' }}
+                value={profile?.username || ''}
+                disabled
               />
             </div>
 
-            <div style={{ marginTop: '1.5rem', display: 'flex', justifyContent: 'flex-end' }}>
-              <button className="btn btn-primary" disabled={busy} onClick={handleSave}>
-                {busy ? 'Saving...' : 'Save Changes'}
+            <div>
+              <label className="t-label">Role</label>
+              <input
+                className="inp"
+                style={{ width: '100%' }}
+                value={profile?.role || 'Student'}
+                disabled
+              />
+            </div>
+
+            <div>
+              <label className="t-label">Display Name</label>
+              <input
+                className="inp"
+                style={{ width: '100%' }}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Enter your display name"
+              />
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 4 }}>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={busy}
+                onClick={handleSave}
+              >
+                {busy ? 'Saving…' : 'Save Changes'}
               </button>
             </div>
           </div>
         </div>
+      </section>
 
-        {isAdvisor ? (
-          <form
-            onSubmit={handleSaveAvailability}
-            style={{
-              marginTop: '1.75rem',
-              paddingTop: '1.5rem',
-              borderTop: '1px solid #D8E4F0',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.75rem' }}>
-              <h3 style={{ margin: 0, fontSize: '15px', color: '#002B49' }}>
-                🕒 Advisor Office Hours & Availability
-              </h3>
-              <span
-                style={{
-                  backgroundColor: '#E6F6EE',
-                  color: '#0B6B3A',
-                  border: '1px solid #B7E4CC',
-                  borderRadius: '999px',
-                  padding: '2px 9px',
-                  fontSize: '11.5px',
-                  fontWeight: 600,
-                }}
-              >
-                Visible to your assigned groups
-              </span>
+      {/* Bottom Full-Width Card: Advisor Office Hours (Advisor) OR My Academic Advisor (Student) */}
+      {isAdvisor ? (
+        <section className="card">
+          <div className="card-head">
+            <div>
+              <h2 className="t-section">Advisor Office Hours & Availability</h2>
+              <div className="t-meta" style={{ marginTop: 2 }}>
+                Displayed to students in your assigned academic groups
+              </div>
             </div>
-            <p className="muted small" style={{ marginTop: 0, marginBottom: '1rem' }}>
-              Set your consultation schedule and typical reply window so students know when to expect an answer.
-            </p>
+            <span className="pill pill-ok">Visible to your assigned groups</span>
+          </div>
 
-            <div style={{ marginBottom: '1rem' }}>
-              <label className="small muted" style={{ fontWeight: 600, color: '#334155' }}>
-                Office Hours
-              </label>
+          <form
+            className="card-body"
+            onSubmit={handleSaveAvailability}
+            style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
+          >
+            <div>
+              <label className="t-label">Office Hours</label>
               <input
+                className="inp"
+                style={{ width: '100%' }}
                 value={officeHours}
                 onChange={(e) => setOfficeHours(e.target.value)}
                 maxLength={200}
-                placeholder="e.g. Mon, Wed 14:00-16:00 (Room F-302)"
-                style={{ width: '100%', marginTop: '0.4rem' }}
+                placeholder="e.g. Mon, Wed 14:00–16:00 (Room F-302)"
               />
             </div>
 
-            <div style={{ marginBottom: '1.25rem' }}>
-              <label className="small muted" style={{ fontWeight: 600, color: '#334155' }}>
-                Typical Answer Time
-              </label>
+            <div>
+              <label className="t-label">Typical Answer Time</label>
               <input
+                className="inp"
+                style={{ width: '100%' }}
                 value={responseTimeNote}
                 onChange={(e) => setResponseTimeNote(e.target.value)}
                 maxLength={255}
                 placeholder="e.g. Usually replies within 2 hours on weekdays"
-                style={{ width: '100%', marginTop: '0.4rem' }}
               />
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-              <button type="submit" className="btn btn-primary" disabled={savingAvailability}>
-                {savingAvailability ? 'Saving...' : 'Save Availability'}
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 4 }}>
+              <button
+                type="submit"
+                className="btn btn-primary"
+                disabled={savingAvailability}
+              >
+                {savingAvailability ? 'Saving…' : 'Save Availability'}
               </button>
             </div>
           </form>
-        ) : (
-          profile?.role !== 'Administrator' && <MyAdvisorCard />
-        )}
-      </div>
-    </main>
+        </section>
+      ) : (
+        profile?.role !== 'Administrator' && <MyAdvisorCard />
+      )}
+    </div>
   );
 }

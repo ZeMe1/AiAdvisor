@@ -1,23 +1,29 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api.js';
-import { useAuthStore } from '../stores/authStore.js';
 import { useToast } from '../shared/ui/Toast.jsx';
+
+const PRESETS = [
+  [12, 'Light (12)'],
+  [15, 'Reduced (15)'],
+  [21, 'Standard (21)'],
+  [25, 'Full (25)'],
+  [30, 'Intensive (30)'],
+];
 
 export default function SimulationPage() {
   const navigate = useNavigate();
   const toast = useToast();
-  const { me, profile } = useAuthStore();
 
   const [targetEcts, setTargetEcts] = useState(21);
   const [numSemesters, setNumSemesters] = useState(2);
   const [loading, setLoading] = useState(true);
   const [simulation, setSimulation] = useState(null);
 
-  // Run simulation whenever targetEcts or numSemesters changes
   const runSimulation = (ectsVal, semsVal) => {
     setLoading(true);
-    api.simulateWhatIf({ targetEctsPerSemester: ectsVal, numSemesters: semsVal })
+    api
+      .simulateWhatIf({ targetEctsPerSemester: ectsVal, numSemesters: semsVal })
       .then((data) => {
         setSimulation(data);
         setLoading(false);
@@ -33,336 +39,262 @@ export default function SimulationPage() {
     runSimulation(targetEcts, numSemesters);
   }, [targetEcts, numSemesters]);
 
-  const handlePresetSelect = (ects) => {
-    setTargetEcts(ects);
-  };
-
   const handleExitSimulation = () => {
-    // QA Scenario 2: When student closes simulation page, data is discarded and real plan remains intact
     navigate('/roadmap');
   };
 
-  const risk = simulation?.risk || { riskLevel: 'Low', riskWarning: 'Low risk', color: '#16a34a' };
+  const risk = simulation?.risk || { riskLevel: 'Low', riskWarning: 'Low Risk' };
   const projection = simulation?.projection;
   const simulatedSemesters = simulation?.simulatedSemesters || [];
 
+  const riskPillClass =
+    /high/i.test(risk.riskLevel || risk.riskWarning)
+      ? 'pill-err'
+      : /mod/i.test(risk.riskLevel || risk.riskWarning)
+        ? 'pill-warn'
+        : 'pill-ok';
+
+  const completedPct = Math.min(
+    100,
+    Math.round(
+      ((simulation?.completedEcts || 0) / (simulation?.totalCurriculumEcts || 240)) * 100
+    )
+  );
+
   return (
-    <main className="page" style={{ maxWidth: 1200, margin: '0 auto', padding: '16px' }}>
-      {/* Simulator Control Panel */}
-      <section className="card" style={{ marginBottom: '20px' }}>
-        <h3 style={{ margin: '0 0 14px 0', fontSize: '16px', color: 'var(--blue-dark)' }}>
-          Workload Simulation Parameters
-        </h3>
-
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '20px', alignItems: 'center' }}>
-          <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
-              <span style={{ fontSize: '14px', fontWeight: 600, color: '#1c2733' }}>
-                Target ECTS per Semester:
-              </span>
-              <span style={{ fontSize: '16px', fontWeight: 800, color: 'var(--blue)' }}>
-                {targetEcts} ECTS
-              </span>
-            </div>
-
-            <input
-              type="range"
-              min="10"
-              max="40"
-              step="1"
-              value={targetEcts}
-              onChange={(e) => setTargetEcts(Number(e.target.value))}
-              style={{ width: '100%', cursor: 'pointer', height: '6px' }}
-            />
-
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: 'var(--muted)', marginTop: '4px' }}>
-              <span>10 ECTS (Part-time)</span>
-              <span>20-25 ECTS (Standard)</span>
-              <span>40 ECTS (Intensive)</span>
-            </div>
+    <div className="stack-v">
+      {/* Page Header with SIMULATION Badge & Exit Button */}
+      <div className="page-head" style={{ marginBottom: 0 }}>
+        <div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <h1 className="t-page">What-If Academic Simulator</h1>
+            <span className="pill pill-warn">SIMULATION — Not Saved</span>
           </div>
+          <div className="t-meta" style={{ marginTop: 2 }}>
+            Changes in simulator mode are discarded on exit and never modify your saved study plan
+          </div>
+        </div>
 
-          <div>
-            <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--muted)', marginBottom: '8px', textTransform: 'uppercase' }}>
-              Quick Preset Scenarios
+        <button type="button" className="btn" onClick={handleExitSimulation}>
+          Exit Simulation
+        </button>
+      </div>
+
+      {/* Workload Simulation Parameters Card */}
+      <section className="card">
+        <div className="card-body">
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+              gap: 24,
+              alignItems: 'center',
+            }}
+          >
+            <div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
+                <span style={{ fontWeight: 500 }}>Target ECTS per Semester</span>
+                <span style={{ fontWeight: 600, color: 'var(--accent)' }}>
+                  {targetEcts} ECTS
+                </span>
+              </div>
+
+              <input
+                type="range"
+                className="slider"
+                min="10"
+                max="40"
+                step="1"
+                value={targetEcts}
+                onChange={(e) => setTargetEcts(Number(e.target.value))}
+              />
+
+              <div
+                style={{ display: 'flex', justifyContent: 'space-between', marginTop: 6 }}
+                className="t-meta"
+              >
+                <span>10 ECTS (Light)</span>
+                <span>21 Standard</span>
+                <span>40 Intensive</span>
+              </div>
             </div>
-            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                className={targetEcts === 12 ? 'btn btn-primary btn-mini' : 'btn btn-mini'}
-                style={{ fontWeight: 600 }}
-                onClick={() => handlePresetSelect(12)}
-              >
-                Light (12 ECTS)
-              </button>
-              <button
-                type="button"
-                className={targetEcts === 15 ? 'btn btn-primary btn-mini' : 'btn btn-mini'}
-                style={{ fontWeight: 600 }}
-                onClick={() => handlePresetSelect(15)}
-              >
-                Reduced (15 ECTS)
-              </button>
-              <button
-                type="button"
-                className={targetEcts === 21 ? 'btn btn-primary btn-mini' : 'btn btn-mini'}
-                style={{ fontWeight: 600 }}
-                onClick={() => handlePresetSelect(21)}
-              >
-                Standard (21 ECTS)
-              </button>
-              <button
-                type="button"
-                className={targetEcts === 25 ? 'btn btn-primary btn-mini' : 'btn btn-mini'}
-                style={{ fontWeight: 600 }}
-                onClick={() => handlePresetSelect(25)}
-              >
-                Full (25 ECTS)
-              </button>
-              <button
-                type="button"
-                className={targetEcts === 30 ? 'btn btn-primary btn-mini' : 'btn btn-mini'}
-                style={{ fontWeight: 600 }}
-                onClick={() => handlePresetSelect(30)}
-              >
-                Intensive (30 ECTS)
-              </button>
+
+            <div>
+              <span className="t-label">Quick Presets & Horizon</span>
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                <div className="seg">
+                  {PRESETS.map(([val, label]) => (
+                    <button
+                      key={val}
+                      type="button"
+                      className={`seg-btn ${targetEcts === val ? 'active' : ''}`}
+                      onClick={() => setTargetEcts(val)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+
+                <select
+                  className="sel"
+                  value={numSemesters}
+                  onChange={(e) => setNumSemesters(Number(e.target.value))}
+                  aria-label="Simulation Horizon"
+                >
+                  <option value={2}>Next 2 Semesters</option>
+                  <option value={3}>Next 3 Semesters</option>
+                  <option value={4}>Next 4 Semesters</option>
+                  <option value={6}>Next 6 Semesters</option>
+                  <option value={8}>Next 8 Semesters</option>
+                </select>
+              </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Projection & Risk Analytics Grid */}
-      <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '14px', marginBottom: '20px' }}>
-        {/* Metric 1: Projected Graduation Term */}
-        <div className="card" style={{ borderLeft: '4px solid var(--blue)' }}>
-          <div style={{ fontSize: '11px', color: 'var(--muted)', textTransform: 'uppercase', fontWeight: 700, marginBottom: '4px' }}>
-            Projected Graduation
-          </div>
-          <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--blue-dark)', marginBottom: '4px' }}>
+      {/* 3 Full-Width Forecast KPI Cards */}
+      <div className="kpi-grid-3">
+        <div className="card" style={{ padding: 18 }}>
+          <div className="t-meta">Projected Graduation</div>
+          <div className="t-kpi" style={{ margin: '6px 0 6px' }}>
             {projection?.projectedGraduationTerm || 'Calculating…'}
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <span
-              style={{
-                backgroundColor: projection?.delayInSemesters > 0 ? '#fef2f2' : '#f0fdf4',
-                color: projection?.delayInSemesters > 0 ? '#b91c1c' : '#15803d',
-                border: `1px solid ${projection?.delayInSemesters > 0 ? '#fca5a5' : '#86efac'}`,
-                padding: '2px 8px',
-                borderRadius: '4px',
-                fontSize: '11.5px',
-                fontWeight: 700,
-              }}
+              className={`pill ${projection?.delayInSemesters > 0 ? 'pill-err' : 'pill-ok'}`}
             >
               {projection?.delayDescription || 'On Schedule'}
             </span>
-            <span className="small muted">
-              ({projection?.semestersNeeded || 0} semesters remaining)
+            <span className="t-meta">
+              {projection?.semestersNeeded || 0} semesters remaining
             </span>
           </div>
         </div>
 
-        {/* Metric 2: Academic Risk Level */}
-        <div className="card" style={{ borderLeft: `4px solid ${risk.color || '#16a34a'}` }}>
-          <div style={{ fontSize: '11px', color: 'var(--muted)', textTransform: 'uppercase', fontWeight: 700, marginBottom: '4px' }}>
-            Academic Overload Risk
+        <div className="card" style={{ padding: 18 }}>
+          <div className="t-meta">Academic Overload Risk</div>
+          <div style={{ margin: '8px 0 6px' }}>
+            <span className={`pill ${riskPillClass}`}>
+              {risk.riskWarning || 'Balanced'}
+            </span>
           </div>
-          <div style={{ fontSize: '20px', fontWeight: 800, color: risk.color || '#16a34a', marginBottom: '4px' }}>
-            {risk.riskWarning}
+          <div className="t-meta">
+            {risk.description || `Evaluated against GPA ${simulation?.gpa || '3.20'}`}
           </div>
-          <p style={{ margin: 0, fontSize: '12px', color: '#1c2733', lineHeight: 1.35 }}>
-            {risk.description}
-          </p>
         </div>
 
-        {/* Metric 3: Academic Profile & Progress */}
-        <div className="card" style={{ borderLeft: '4px solid #10b981' }}>
-          <div style={{ fontSize: '11px', color: 'var(--muted)', textTransform: 'uppercase', fontWeight: 700, marginBottom: '4px' }}>
-            Curriculum Progress
+        <div className="card" style={{ padding: 18 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span className="t-meta">Curriculum Progress</span>
+            <span className="pill pill-neutral">GPA {simulation?.gpa || '3.20'}</span>
           </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '4px' }}>
-            <span style={{ fontSize: '18px', fontWeight: 800, color: '#1c2733' }}>
-              {simulation?.completedEcts || 0} / {simulation?.totalCurriculumEcts || 240} ECTS
-            </span>
-            <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--blue)' }}>
-              GPA: {simulation?.gpa || '3.20'}
-            </span>
+          <div className="t-kpi" style={{ margin: '6px 0 6px' }}>
+            {simulation?.completedEcts || 0}{' '}
+            <span className="t-meta">/ {simulation?.totalCurriculumEcts || 240} ECTS</span>
           </div>
-          <div style={{ width: '100%', height: '8px', backgroundColor: '#e2e8f0', borderRadius: '4px', overflow: 'hidden' }}>
+          <div
+            style={{
+              width: '100%',
+              height: 6,
+              background: 'var(--bg-muted)',
+              borderRadius: 999,
+              overflow: 'hidden',
+              marginBottom: 4,
+            }}
+          >
             <div
               style={{
-                width: `${Math.min(100, Math.round(((simulation?.completedEcts || 0) / (simulation?.totalCurriculumEcts || 240)) * 100))}%`,
+                width: `${completedPct}%`,
                 height: '100%',
-                backgroundColor: '#10b981',
-                borderRadius: '4px',
+                background: 'var(--accent)',
               }}
             />
           </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: 'var(--muted)', marginTop: '4px' }}>
-            <span>{simulation?.remainingEcts || 0} ECTS remaining</span>
-            <span>Current: Semester {simulation?.currentSemester || 1}</span>
+          <div className="t-meta">
+            {simulation?.remainingEcts || 0} ECTS left · Current Sem {simulation?.currentSemester || 1}
           </div>
         </div>
-      </section>
+      </div>
 
-      {/* Simulated Upcoming Semesters Schedule */}
-      <section className="card">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '8px' }}>
-          <div>
-            <h3 style={{ margin: 0, color: 'var(--blue-dark)', fontSize: '17px' }}>
-              Simulated Study Progression (Next {numSemesters} Semesters)
-            </h3>
-            <p className="muted small" style={{ margin: '2px 0 0' }}>
-              Simulated course allocation honoring prerequisite chaining and university policy limits.
-            </p>
+      {/* Simulated Semesters Allocation */}
+      {loading ? (
+        <section className="card">
+          <div className="card-body">
+            <span className="t-meta">Recalculating simulation trajectory…</span>
           </div>
-          <span
-            style={{
-              backgroundColor: '#f1f5f9',
-              border: '1px solid var(--line)',
-              padding: '4px 10px',
-              borderRadius: '4px',
-              fontSize: '12px',
-              fontWeight: 600,
-              color: 'var(--blue-dark)',
-            }}
-          >
-            Pace: {targetEcts} ECTS / Semester
-          </span>
-        </div>
-
-        {loading ? (
-          <div style={{ textAlign: 'center', padding: '30px' }}>
-            <p className="muted">Recalculating simulation trajectory…</p>
-          </div>
-        ) : (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '16px' }}>
-            {simulatedSemesters.map((sem) => (
-              <div
-                key={sem.semesterIndex}
-                style={{
-                  border: '1px solid var(--line)',
-                  borderRadius: '6px',
-                  backgroundColor: '#fff',
-                  boxShadow: '0 1px 3px rgba(0,0,0,0.04)',
-                  overflow: 'hidden',
-                }}
-              >
-                <div
-                  style={{
-                    backgroundColor: '#f8fafc',
-                    borderBottom: '1px solid var(--line)',
-                    padding: '10px 14px',
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                  }}
-                >
-                  <div>
-                    <span style={{ fontSize: '11px', color: 'var(--muted)', textTransform: 'uppercase', fontWeight: 700 }}>
-                      Simulated Semester {sem.semesterNumber}
-                    </span>
-                    <div style={{ fontSize: '15px', fontWeight: 700, color: 'var(--blue-dark)' }}>
-                      {sem.termName}
-                    </div>
-                  </div>
-                  <span
-                    style={{
-                      backgroundColor: '#e0f2fe',
-                      color: '#0369a1',
-                      border: '1px solid #bae6fd',
-                      padding: '3px 8px',
-                      borderRadius: '4px',
-                      fontSize: '12px',
-                      fontWeight: 700,
-                    }}
-                  >
-                    {sem.totalEcts} ECTS ({sem.courseCount} courses)
+        </section>
+      ) : (
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))',
+            gap: 18,
+            width: '100%',
+          }}
+        >
+          {simulatedSemesters.map((sem) => (
+            <section key={sem.semesterIndex} className="card">
+              <div className="card-head">
+                <div>
+                  <span style={{ fontWeight: 600 }}>
+                    Simulated Semester {sem.semesterNumber}
                   </span>
-                </div>
-
-                <div style={{ padding: '12px' }}>
-                  {sem.courses.length === 0 ? (
-                    <p className="muted small" style={{ margin: '10px 0', textAlign: 'center' }}>
-                      No eligible courses allocated for this semester budget.
-                    </p>
-                  ) : (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                      {sem.courses.map((c) => (
-                        <div
-                          key={c.code}
-                          style={{
-                            display: 'flex',
-                            justifyContent: 'space-between',
-                            alignItems: 'center',
-                            padding: '8px 10px',
-                            backgroundColor: '#fcfcfc',
-                            border: '1px solid var(--line)',
-                            borderRadius: '4px',
-                          }}
-                        >
-                          <div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                              <b className="code" style={{ fontSize: '13px' }}>{c.code}</b>
-                              {c.isRetake && (
-                                <span
-                                  style={{
-                                    backgroundColor: '#fee2e2',
-                                    color: '#991b1b',
-                                    padding: '1px 5px',
-                                    borderRadius: '3px',
-                                    fontSize: '10px',
-                                    fontWeight: 700,
-                                  }}
-                                >
-                                  Retake
-                                </span>
-                              )}
-                              {c.isMandatory ? (
-                                <span
-                                  style={{
-                                    backgroundColor: '#e8edf2',
-                                    color: 'var(--blue)',
-                                    padding: '1px 5px',
-                                    borderRadius: '3px',
-                                    fontSize: '10px',
-                                    fontWeight: 700,
-                                  }}
-                                >
-                                  Mandatory
-                                </span>
-                              ) : (
-                                <span
-                                  style={{
-                                    backgroundColor: '#f1f5f9',
-                                    color: '#475569',
-                                    padding: '1px 5px',
-                                    borderRadius: '3px',
-                                    fontSize: '10px',
-                                    fontWeight: 600,
-                                  }}
-                                >
-                                  Elective
-                                </span>
-                              )}
-                            </div>
-                            <div style={{ fontSize: '12.5px', color: '#1c2733', marginTop: '2px', fontWeight: 500 }}>
-                              {c.name}
-                            </div>
-                          </div>
-                          <span style={{ fontSize: '12px', fontWeight: 700, color: '#00773c' }}>
-                            {c.ects} ECTS
-                          </span>
-                        </div>
-                      ))}
-                    </div>
+                  {sem.termName && (
+                    <span className="t-meta" style={{ marginLeft: 8 }}>
+                      ({sem.termName})
+                    </span>
                   )}
                 </div>
+                <span className="pill pill-accent">
+                  {sem.totalEcts} ECTS · {sem.courseCount} courses
+                </span>
               </div>
-            ))}
-          </div>
-        )}
-      </section>
-    </main>
+
+              {sem.courses.length === 0 ? (
+                <div className="card-body">
+                  <span className="t-meta">
+                    No eligible courses allocated for this semester budget.
+                  </span>
+                </div>
+              ) : (
+                <div className="tbl-wrap">
+                  <table className="tbl">
+                    <thead>
+                      <tr>
+                        <th style={{ width: 110 }}>Code</th>
+                        <th>Course Name</th>
+                        <th style={{ width: 115 }}>Category</th>
+                        <th style={{ width: 80, textAlign: 'right' }}>ECTS</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {sem.courses.map((c) => (
+                        <tr key={c.code}>
+                          <td style={{ fontWeight: 500, color: 'var(--accent)' }}>{c.code}</td>
+                          <td>{c.name}</td>
+                          <td>
+                            {c.isRetake ? (
+                              <span className="pill pill-err">Retake</span>
+                            ) : c.isMandatory ? (
+                              <span className="pill pill-accent">Mandatory</span>
+                            ) : (
+                              <span className="pill pill-neutral">Elective</span>
+                            )}
+                          </td>
+                          <td style={{ textAlign: 'right', fontWeight: 500 }}>
+                            {c.ects} ECTS
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }

@@ -1,0 +1,2522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AiAdvisor — SDU Academic Advisor Prototype</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      min-height: 100vh;
+    }
+
+    #aiadvisor-app {
+      /* Surfaces */
+      --bg-canvas: #F5F7FA;
+      --bg-surface: #FFFFFF;
+      --bg-subtle: #F8FAFC;
+      --bg-muted: #F1F5F9;
+
+      /* Borders */
+      --border: #E2E8F0;
+      --border-strong: #CBD5E1;
+
+      /* Strictly 2 Text Colors on Light Surfaces */
+      --text-primary: #111827;
+      --text-secondary: #64748B;
+
+      /* SDU Navy Left Sidebar */
+      --sb-bg: #0C2338;
+      --sb-border: #18344E;
+      --sb-text: #9FB3C8;
+      --sb-muted: #6E87A2;
+      --sb-hover: #132E48;
+      --sb-active-bg: #193B5C;
+      --sb-active-text: #FFFFFF;
+
+      /* Single Brand & Interactive Accent (SDU Classic Blue) */
+      --accent: #0F4C81;
+      --accent-hover: #0B3B66;
+      --accent-soft: #EFF5FB;
+      --accent-border: #C5D9ED;
+
+      /* Strictly 3 Restrained Semantic Status Tones */
+      --ok-text: #166534;
+      --ok-bg: #F0FDF4;
+      --ok-border: #BBF7D0;
+      --ok-dot: #16A34A;
+
+      --warn-text: #92400E;
+      --warn-bg: #FFFBEB;
+      --warn-border: #FDE68A;
+      --warn-dot: #D97706;
+
+      --err-text: #991B1B;
+      --err-bg: #FEF2F2;
+      --err-border: #FECACA;
+      --err-dot: #DC2626;
+
+      /* ONE Typography Family Everywhere (Inter 400/500/600, zero monospace, zero italics) */
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+      font-size: 13.5px;
+      line-height: 20px;
+      font-weight: 400;
+      font-variant-numeric: tabular-nums;
+      -webkit-font-smoothing: antialiased;
+      color: var(--text-primary);
+      background: var(--bg-canvas);
+      display: flex;
+      width: 100%;
+      min-height: 100vh;
+    }
+
+    #aiadvisor-app * {
+      box-sizing: border-box;
+      font-family: inherit;
+      font-style: normal;
+      font-variant-numeric: tabular-nums;
+    }
+    #aiadvisor-app h1, #aiadvisor-app h2, #aiadvisor-app h3, #aiadvisor-app h4, #aiadvisor-app p {
+      margin: 0;
+    }
+    #aiadvisor-app svg {
+      display: inline-block;
+      vertical-align: middle;
+      flex-shrink: 0;
+    }
+
+    /* Typography Hierarchy */
+    .t-page {
+      font-size: 20px;
+      line-height: 28px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+      margin: 0;
+    }
+    .t-section {
+      font-size: 15px;
+      line-height: 22px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: var(--text-primary);
+      margin: 0;
+    }
+    .t-card-title {
+      font-size: 14px;
+      line-height: 20px;
+      font-weight: 600;
+      color: var(--text-primary);
+      margin: 0;
+    }
+    .t-kpi {
+      font-size: 24px;
+      line-height: 30px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+    }
+    .t-meta {
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 400;
+      color: var(--text-secondary);
+    }
+    .t-label {
+      display: block;
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      margin-bottom: 5px;
+    }
+
+    /* Layout Shell — FULL WIDTH FLUID WORKSPACE */
+    #sidebar {
+      width: 244px;
+      flex-shrink: 0;
+      background: var(--sb-bg);
+      border-right: 1px solid var(--sb-border);
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 16px 12px;
+    }
+
+    #workspace {
+      flex: 1;
+      min-width: 0;
+      width: 100%;
+      padding: 26px 32px 72px;
+    }
+
+    /* Cards */
+    .card {
+      width: 100%;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    .card-head {
+      padding: 13px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .card-body {
+      padding: 18px;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 34px;
+      padding: 0 14px;
+      font-size: 13px;
+      font-weight: 500;
+      border-radius: 7px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.12s ease, border-color 0.12s ease;
+    }
+    .btn:hover:not(:disabled) {
+      background: var(--bg-subtle);
+      border-color: #94A3B8;
+    }
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    .btn-sm {
+      height: 28px;
+      padding: 0 10px;
+      font-size: 12px;
+      border-radius: 6px;
+    }
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #FFFFFF;
+    }
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+    .btn-danger {
+      background: var(--err-bg);
+      border-color: var(--err-border);
+      color: var(--err-text);
+    }
+    .btn-danger:hover:not(:disabled) {
+      background: #FEE2E2;
+    }
+
+    /* Inputs / Selects / Textareas */
+    .inp, .sel, .txt {
+      height: 34px;
+      padding: 0 11px;
+      font-size: 13.5px;
+      font-weight: 400;
+      border-radius: 7px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      outline: none;
+    }
+    .txt {
+      height: auto;
+      padding: 8px 11px;
+      resize: vertical;
+    }
+    .inp:focus, .sel:focus, .txt:focus {
+      border-color: var(--accent);
+    }
+
+    /* Segmented Tabs */
+    .seg {
+      display: inline-flex;
+      background: var(--bg-muted);
+      padding: 3px;
+      border-radius: 8px;
+      gap: 2px;
+      flex-wrap: wrap;
+    }
+    .seg-btn {
+      height: 28px;
+      padding: 0 12px;
+      border-radius: 6px;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .seg-btn.active {
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+    }
+
+    /* Badges & Statuses */
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 500;
+      line-height: 18px;
+      white-space: nowrap;
+    }
+    .pill-neutral { background: var(--bg-muted); color: var(--text-primary); }
+    .pill-accent { background: var(--accent-soft); color: var(--accent); }
+    .pill-ok { background: var(--ok-bg); color: var(--ok-text); }
+    .pill-warn { background: var(--warn-bg); color: var(--warn-text); }
+    .pill-err { background: var(--err-bg); color: var(--err-text); }
+
+    .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    /* Full-Width Clean Tables */
+    .tbl-wrap {
+      width: 100%;
+      overflow-x: auto;
+    }
+    .tbl {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    .tbl th {
+      text-align: left;
+      padding: 10px 16px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      background: var(--bg-subtle);
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    .tbl td {
+      padding: 11px 16px;
+      font-size: 13.5px;
+      font-weight: 400;
+      color: var(--text-primary);
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+    .tbl tbody tr:last-child td {
+      border-bottom: none;
+    }
+    .tbl tbody tr:hover td {
+      background: #FAFBFD;
+    }
+    .tbl tr.row-total td {
+      background: var(--bg-subtle);
+      font-weight: 500;
+    }
+
+    /* Sidebar Navigation */
+    .nav-group-label {
+      padding: 10px 10px 5px;
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--sb-muted);
+    }
+    .nav-btn {
+      width: 100%;
+      height: 35px;
+      padding: 0 10px;
+      border-radius: 7px;
+      border: none;
+      background: transparent;
+      color: var(--sb-text);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13.5px;
+      font-weight: 500;
+      cursor: pointer;
+      text-align: left;
+    }
+    .nav-btn:hover {
+      background: var(--sb-hover);
+      color: #E2E8F0;
+    }
+    .nav-btn.active {
+      background: var(--sb-active-bg);
+      color: var(--sb-active-text);
+    }
+
+    /* Weekly Schedule Grid (14 slots 08:30..21:30, Mon..Sat) */
+    .sched-grid {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+    .sched-grid th {
+      padding: 8px 4px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      background: var(--bg-subtle);
+      border-bottom: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+      text-align: center;
+    }
+    .sched-grid th:last-child { border-right: none; }
+    .sched-grid td {
+      height: 34px;
+      padding: 2px 3px;
+      border-bottom: 1px solid #EDF2F7;
+      border-right: 1px solid #EDF2F7;
+      vertical-align: top;
+    }
+    .sched-grid td:last-child { border-right: none; }
+    .sched-time {
+      width: 62px;
+      text-align: center;
+      font-size: 11px;
+      line-height: 13px;
+      color: var(--text-secondary);
+      background: var(--bg-subtle);
+    }
+    .sched-chip {
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 11.5px;
+      font-weight: 500;
+      line-height: 15px;
+      margin-bottom: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .chip-basket { background: var(--ok-bg); color: var(--ok-text); border: 1px solid var(--ok-border); }
+    .chip-plan { background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent-border); }
+    .chip-draft { background: var(--accent); color: #FFFFFF; border: 1px solid var(--accent); }
+    .chip-conflict { background: var(--err-bg); color: var(--err-text); border: 1.5px solid var(--err-dot); }
+
+    /* Alerts */
+    .alert {
+      padding: 11px 16px;
+      border-radius: 8px;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .alert-warn { background: var(--warn-bg); border: 1px solid var(--warn-border); color: var(--warn-text); }
+    .alert-err { background: var(--err-bg); border: 1px solid var(--err-border); color: var(--err-text); }
+    .alert-ok { background: var(--ok-bg); border: 1px solid var(--ok-border); color: var(--ok-text); }
+    .alert-info { background: var(--accent-soft); border: 1px solid var(--accent-border); color: var(--accent); }
+
+    /* Range Slider */
+    input[type="range"].slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 5px;
+      background: var(--border);
+      border-radius: 999px;
+      outline: none;
+    }
+    input[type="range"].slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--accent);
+      cursor: pointer;
+    }
+
+    @media (max-width: 900px) {
+      #aiadvisor-app { flex-direction: column; }
+      #sidebar { width: 100%; height: auto; position: static; }
+      #workspace { padding: 18px 16px 72px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="aiadvisor-app">
+    <!-- SDU NAVY LEFT SIDEBAR -->
+    <aside id="sidebar">
+      <div>
+        <div onclick="navigate('courses')" style="padding:4px 10px 18px; display:flex; align-items:center; justify-content:space-between; cursor:pointer; border-bottom:1px solid var(--sb-border); margin-bottom:10px;">
+          <div style="display:flex; align-items:center; gap:9px;">
+            <div style="width:26px; height:26px; border-radius:6px; background:#FFFFFF; color:#0C2338; display:flex; align-items:center; justify-content:center; font-weight:600; font-size:13.5px;">A</div>
+            <div>
+              <div style="color:#FFFFFF; font-size:14.5px; font-weight:600; line-height:1.2;">AiAdvisor</div>
+              <div style="color:var(--sb-muted); font-size:11.5px; line-height:1.2;">2026–2027 Fall</div>
+            </div>
+          </div>
+        </div>
+
+        <nav id="nav-list" style="display:flex; flex-direction:column; gap:2px;"></nav>
+      </div>
+
+      <div id="sb-user" style="padding-top:12px; border-top:1px solid var(--sb-border);"></div>
+    </aside>
+
+    <!-- FULL-WIDTH WORKSPACE -->
+    <main id="workspace"></main>
+
+    <!-- FULL-SCREEN AUTH VIEW -->
+    <div id="auth-screen" style="display:none; flex:1; width:100%; align-items:center; justify-content:center; padding:24px;"></div>
+
+    <!-- TOP-RIGHT TOASTS -->
+    <div id="toasts" style="position:fixed; top:20px; right:24px; z-index:110; display:flex; flex-direction:column; gap:8px; max-width:360px;"></div>
+
+    <!-- FLOATING AI ACADEMIC ASSISTANT BUTTON & WINDOW -->
+    <button id="chat-btn" onclick="toggleChat()" title="AI Academic Assistant" style="position:fixed; bottom:20px; right:24px; z-index:80; height:40px; padding:0 14px; border-radius:8px; background:#0C2338; color:#FFFFFF; border:none; display:flex; align-items:center; gap:8px; font-size:13px; font-weight:500; cursor:pointer; box-shadow:0 4px 12px rgba(12,35,56,0.2);">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      <span>AI Assistant</span>
+    </button>
+
+    <div id="chat-box" class="card" style="display:none; position:fixed; bottom:68px; right:24px; width:390px; height:520px; z-index:90; flex-direction:column; overflow:hidden; box-shadow:0 12px 32px rgba(15,23,42,0.16);">
+      <div style="padding:12px 16px; background:#0C2338; color:#FFFFFF; display:flex; align-items:center; justify-content:space-between;">
+        <div>
+          <div style="font-size:13.5px; font-weight:600;">AI Academic Assistant</div>
+          <div style="font-size:11.5px; color:#9FB3C8;">SDU Curriculum &amp; Study Advisor</div>
+        </div>
+        <div style="display:flex; gap:6px;">
+          <button onclick="S.aiMsgs=[]; renderChat();" style="background:rgba(255,255,255,0.12); color:#FFFFFF; border:none; border-radius:5px; padding:3px 8px; font-size:11.5px; cursor:pointer;">Clear</button>
+          <button onclick="toggleChat()" style="background:transparent; color:#FFFFFF; border:none; font-size:15px; cursor:pointer; padding:2px 6px;">✕</button>
+        </div>
+      </div>
+      <div id="chat-body" style="flex:1; padding:14px; overflow-y:auto; background:var(--bg-canvas); display:flex; flex-direction:column; gap:10px;"></div>
+      <form onsubmit="event.preventDefault(); sendAiMsg();" style="padding:10px 12px; background:#FFFFFF; border-top:1px solid var(--border); display:flex; gap:8px;">
+        <input id="ai-inp" class="inp" style="flex:1;" placeholder="Ask about courses, prerequisites, GPA..." />
+        <button type="submit" class="btn btn-primary">Send</button>
+      </form>
+    </div>
+
+    <!-- UNIVERSAL MODAL -->
+    <div id="modal-bg" onclick="closeModal()" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.38); z-index:120; align-items:center; justify-content:center; padding:16px;">
+      <div id="modal-card" class="card" onclick="event.stopPropagation()" style="width:100%; max-width:560px; max-height:90vh; overflow-y:auto; padding:22px;"></div>
+    </div>
+
+    <!-- PROTOTYPE ROLE SWITCHER BAR (Bottom Center — For Review Navigation) -->
+    <div style="position:fixed; bottom:16px; left:50%; transform:translateX(-50%); z-index:95; background:#0C2338; color:#FFFFFF; padding:4px 6px; border-radius:9px; display:flex; align-items:center; gap:3px; box-shadow:0 6px 20px rgba(0,0,0,0.22); border:1px solid #1E3F60;">
+      <span style="font-size:12px; color:#9FB3C8; padding:0 8px;">Preview Role:</span>
+      <button id="pr-Student" onclick="switchRole('Student')" style="height:26px; padding:0 11px; border-radius:6px; border:none; cursor:pointer; font-size:12px; font-weight:500; background:#0F4C81; color:#FFFFFF;">Student</button>
+      <button id="pr-Advisor" onclick="switchRole('Advisor')" style="height:26px; padding:0 11px; border-radius:6px; border:none; cursor:pointer; font-size:12px; font-weight:500; background:transparent; color:#CBD5E1;">Advisor</button>
+      <button id="pr-Admin" onclick="switchRole('Admin')" style="height:26px; padding:0 11px; border-radius:6px; border:none; cursor:pointer; font-size:12px; font-weight:500; background:transparent; color:#CBD5E1;">Admin</button>
+      <button id="pr-Login" onclick="switchRole('Login')" style="height:26px; padding:0 11px; border-radius:6px; border:none; cursor:pointer; font-size:12px; font-weight:500; background:transparent; color:#CBD5E1;">Login / 2FA</button>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================================================
+       COMPLETE REALISTIC ACADEMIC DATASET (8 Full Semesters + All 9 Admin Tabs)
+       ========================================================================= */
+    const CURRICULUM_SEMESTERS = [
+      { no: 1, courses: [
+        { code: 'CSS 105', name: 'Fundamentals of Programming', teor: 2, pr: 2, cr: 3, ects: 5, grade: 'A', status: 'passed', elig: null },
+        { code: 'MAT 137', name: 'Calculus 1', teor: 3, pr: 1, cr: 3, ects: 5, grade: 'B+', status: 'passed', elig: null },
+        { code: 'MDE 162', name: 'Academic English 1', teor: 0, pr: 3, cr: 2, ects: 5, grade: 'A-', status: 'passed', elig: null },
+        { code: 'MDE 103', name: 'History of Kazakhstan', teor: 2, pr: 1, cr: 3, ects: 5, grade: 'A', status: 'passed', elig: null },
+        { code: 'INF 106', name: 'Information & Communication Technologies', teor: 2, pr: 1, cr: 3, ects: 5, grade: 'A', status: 'passed', elig: null },
+        { code: 'MDE 160', name: 'Physical Education 1', teor: 0, pr: 2, cr: 0, ects: 2, grade: 'P', status: 'passed', elig: null }
+      ]},
+      { no: 2, courses: [
+        { code: 'CSS 108', name: 'Object-Oriented Programming', teor: 2, pr: 2, cr: 3, ects: 5, grade: 'A', status: 'passed', elig: null },
+        { code: 'MAT 138', name: 'Calculus 2', teor: 3, pr: 1, cr: 3, ects: 5, grade: 'B', status: 'passed', elig: null },
+        { code: 'MAT 154', name: 'Discrete Mathematics', teor: 2, pr: 1, cr: 3, ects: 5, grade: 'A-', status: 'passed', elig: null },
+        { code: 'MDE 171', name: 'Academic English 2', teor: 0, pr: 3, cr: 2, ects: 5, grade: 'B+', status: 'passed', elig: null },
+        { code: 'MDE 191', name: 'Foreign Language 1 (Turkish)', teor: 0, pr: 3, cr: 2, ects: 3, grade: 'FX', status: 'failed', elig: 'eligible' }
+      ]},
+      { no: 3, courses: [
+        { code: 'CSS 205', name: 'Computer Organization & Architecture', teor: 2, pr: 1, cr: 3, ects: 5, grade: 'B+', status: 'passed', elig: null },
+        { code: 'MAT 251', name: 'Probability & Mathematical Statistics', teor: 2, pr: 1, cr: 3, ects: 5, grade: 'A-', status: 'passed', elig: null },
+        { code: 'MAT 252', name: 'Linear Algebra', teor: 2, pr: 1, cr: 3, ects: 5, grade: 'A', status: 'passed', elig: null },
+        { code: 'MDE 153', name: 'Philosophy', teor: 2, pr: 1, cr: 3, ects: 5, grade: 'A', status: 'passed', elig: null },
+        { code: 'MDE 192', name: 'Sociology & Political Science', teor: 2, pr: 0, cr: 2, ects: 4, grade: 'B+', status: 'passed', elig: null }
+      ]},
+      { no: 4, courses: [
+        { code: 'INF 202', name: 'Database Fundamentals', teor: 2, pr: 1, cr: 3, ects: 5, grade: 'IP', status: 'taken', elig: null },
+        { code: 'CSS 216', name: 'Web Application Development', teor: 2, pr: 1, cr: 3, ects: 5, grade: 'IP', status: 'taken', elig: null },
+        { code: 'CSS 214', name: 'Operating Systems Concepts', teor: 2, pr: 1, cr: 3, ects: 5, grade: 'IP', status: 'taken', elig: null },
+        { code: 'CSS 215', name: 'Data Structures & Algorithms', teor: 2, pr: 2, cr: 3, ects: 5, grade: '', status: 'not_taken', elig: 'eligible', planned: true },
+        { code: 'MDE 204', name: 'Academic Writing & Research Methods', teor: 1, pr: 2, cr: 2, ects: 5, grade: 'IP', status: 'taken', elig: null }
+      ]},
+      { no: 5, courses: [
+        { code: 'CSS 305', name: 'Advanced Database Management Systems', teor: 2, pr: 1, cr: 3, ects: 5, grade: '', status: 'not_taken', elig: 'not_eligible', missing: ['CSS 215'] },
+        { code: 'CSS 312', name: 'Design & Analysis of Algorithms', teor: 2, pr: 1, cr: 3, ects: 5, grade: '', status: 'not_taken', elig: 'not_eligible', missing: ['CSS 215'] },
+        { code: 'INF 318', name: 'Computer Networks', teor: 2, pr: 1, cr: 3, ects: 5, grade: '', status: 'not_taken', elig: 'eligible' },
+        { code: 'CSS 320', name: 'Software Engineering', teor: 2, pr: 1, cr: 3, ects: 5, grade: '', status: 'not_taken', elig: 'eligible', planned: true },
+        { code: 'XXX 301', name: 'Major Technical Elective 1', teor: 2, pr: 1, cr: 3, ects: 5, grade: '', status: 'not_taken', elig: 'eligible', isElective: true, candidates: ['CSS 410', 'CSS 412', 'INF 420', 'CSS 445'] }
+      ]},
+      { no: 6, courses: [
+        { code: 'INF 376', name: 'Information Security & Cryptography', teor: 2, pr: 1, cr: 3, ects: 5, grade: '', status: 'not_taken', elig: 'corequisite' },
+        { code: 'CSS 342', name: 'Mobile Application Development', teor: 2, pr: 1, cr: 3, ects: 5, grade: '', status: 'not_taken', elig: 'eligible' },
+        { code: 'CSS 220', name: 'Human-Computer Interaction', teor: 2, pr: 1, cr: 3, ects: 5, grade: '', status: 'not_taken', elig: 'eligible' },
+        { code: 'XXX 302', name: 'Major Technical Elective 2', teor: 2, pr: 1, cr: 3, ects: 5, grade: '', status: 'not_taken', elig: 'eligible', isElective: true, candidates: ['CSS 410', 'CSS 412', 'INF 420', 'CSS 445'] }
+      ]},
+      { no: 7, courses: [
+        { code: 'INF 451', name: 'Cloud Computing & DevOps', teor: 2, pr: 1, cr: 3, ects: 5, grade: '', status: 'not_taken', elig: 'not_eligible', missing: ['INF 318'] },
+        { code: 'CSS 405', name: 'Machine Learning Foundations', teor: 2, pr: 1, cr: 3, ects: 5, grade: '', status: 'not_taken', elig: 'eligible' },
+        { code: 'CSS 491', name: 'Senior Capstone Project 1', teor: 1, pr: 3, cr: 3, ects: 8, grade: '', status: 'not_taken', elig: 'not_eligible', missing: ['CSS 320'] },
+        { code: 'XXX 401', name: 'General University Elective', teor: 2, pr: 1, cr: 3, ects: 5, grade: '', status: 'not_taken', elig: 'eligible', isElective: true, candidates: ['ECO 101', 'PSY 105', 'MGT 201'] }
+      ]},
+      { no: 8, courses: [
+        { code: 'CSS 492', name: 'Diploma Thesis / Senior Project 2', teor: 0, pr: 6, cr: 6, ects: 12, grade: '', status: 'not_taken', elig: 'not_eligible', missing: ['CSS 491'] },
+        { code: 'CSS 499', name: 'Industrial Internship', teor: 0, pr: 8, cr: 6, ects: 12, grade: '', status: 'not_taken', elig: 'eligible' }
+      ]}
+    ];
+
+    const ICONS = {
+      book: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>',
+      plan: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>',
+      map: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="M9 6h6a3 3 0 0 1 3 3v6"/></svg>',
+      chart: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>',
+      sim: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/></svg>',
+      chat: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
+      users: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>',
+      shield: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
+      file: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>',
+      user: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>'
+    };
+
+    const S = {
+      role: 'Student',
+      view: 'courses',
+      searchCode: '',
+      localPlan: [
+        { code: 'CSS 215', name: 'Data Structures & Algorithms', n: '01-N (A. Karimov · Mon 09:30)', p: '01-P (B. Nurlanov · Tue 11:30)' }
+      ],
+      activeCourse: 'CSS 215',
+      courseMode: 'normal', // 'normal' | 'locked' | 'unavailable'
+      draftN: 'N1',
+      draftP: 'P1',
+      draftL: 'L1',
+      electiveGroup: 'XXX 301 — Major Technical Elective 1',
+      openAcc: { 1: false, 2: false, 3: true, 4: true },
+      transcriptPreview: false,
+      transcriptScanErr: false,
+      transcriptRows: [
+        { id: 1, sem: 1, code: 'CSS 105', name: 'Fundamentals of Programming', ects: 5, grade: 'A', src: 'Uploaded File' },
+        { id: 2, sem: 2, code: 'CSS 108', name: 'Object-Oriented Programming', ects: 5, grade: 'A', src: 'Manual Entry' }
+      ],
+      recFilter: 'all',
+      recSort: 'score',
+      recSearch: '',
+      feedback: { 'CSS 215': true },
+      savedSemesterPlan: [
+        { code: 'MDE 191', name: 'Foreign Language 1 (Turkish)', ects: 3, mandatory: true, retake: true, reason: 'Priority 1 retake required to clear Semester 2.' },
+        { code: 'CSS 215', name: 'Data Structures & Algorithms', ects: 5, mandatory: true, retake: false, reason: 'Unlocks CSS 305 Databases and CSS 312 Algorithms.' },
+        { code: 'INF 318', name: 'Computer Networks', ects: 5, mandatory: true, retake: false, reason: 'Core requirement for Information Systems.' },
+        { code: 'CSS 220', name: 'Human-Computer Interaction', ects: 5, mandatory: false, retake: false, reason: 'Matches high software design track performance.' }
+      ],
+      roadmapCurr: 'sdu',
+      simEcts: 21,
+      stuMsgTab: 'direct', // 'direct' | 'announcements'
+      stuMsgs: [
+        { mine: false, text: 'Good morning! Please review your Semester 5 study plan before Friday 18:00.', time: '10:12', read: true },
+        { mine: true, text: 'Hello Dr. Akhmetova! Can I register for CSS 305 together with CSS 215?', time: '10:15', read: true },
+        { mine: false, text: 'CSS 305 requires CSS 215 as a strict prerequisite (min grade D), so complete CSS 215 first.', time: '10:19', read: true }
+      ],
+      advMode: 'dialogs', // 'dialogs' | 'announcements'
+      advGroupFilter: 'all',
+      advStudent: '240103191',
+      advAnns: [
+        { id: 1, group: 'IS-24-1', text: 'Group advising consultation will take place on Friday at 14:00 in Room F-302.', time: 'Yesterday, 15:30', delivered: 24, read: 19 }
+      ],
+      adminCourseSub: 'catalog', // 'catalog' | 'prerequisites'
+      dagFocus: null,
+      twoFa: false,
+      aiMsgs: [
+        { sender: 'user', text: 'Which courses are prioritized for me next semester?' },
+        { sender: 'assistant', text: 'Based on your transcript (GPA 3.64), prioritize clearing MDE 191 (Retake) and CSS 215 to unlock Semester 5 core courses:', card: { code: 'CSS 215', name: 'Data Structures & Algorithms', ects: 5, added: true } }
+      ]
+    };
+
+    function toast(msg) {
+      const box = document.getElementById('toasts');
+      const el = document.createElement('div');
+      el.style.cssText = 'background:#0C2338; color:#FFFFFF; padding:10px 14px; border-radius:8px; font-size:13px; font-weight:500; box-shadow:0 4px 12px rgba(15,23,42,0.18); display:flex; align-items:center; justify-content:space-between; gap:10px;';
+      el.innerHTML = `<span>${msg}</span><span style="opacity:0.65; cursor:pointer;">✕</span>`;
+      el.onclick = () => el.remove();
+      box.appendChild(el);
+      setTimeout(() => { if (el.parentNode) el.remove(); }, 3000);
+    }
+
+    function openModal(html) {
+      document.getElementById('modal-card').innerHTML = html;
+      document.getElementById('modal-bg').style.display = 'flex';
+    }
+
+    function closeModal() {
+      document.getElementById('modal-bg').style.display = 'none';
+    }
+
+    function toggleChat() {
+      const el = document.getElementById('chat-box');
+      el.style.display = el.style.display === 'flex' ? 'none' : 'flex';
+      if (el.style.display === 'flex') renderChat();
+    }
+
+    function renderChat() {
+      const body = document.getElementById('chat-body');
+      if (S.aiMsgs.length === 0) {
+        body.innerHTML = `
+          <div style="margin:auto 0; text-align:center; padding:12px;">
+            <div style="font-weight:600; margin-bottom:6px;">Ask your Academic Assistant</div>
+            <div class="t-meta" style="margin-bottom:14px;">Grounded on your SDU transcript, curriculum, and prerequisites.</div>
+            <div style="display:flex; flex-direction:column; gap:6px;">
+              ${['What courses am I eligible for next semester?','What is my current GPA and completed credits?','Which courses are prioritized for me?'].map(q => `
+                <button class="btn" style="justify-content:flex-start; height:auto; padding:8px 12px; text-align:left; white-space:normal;" onclick="S.aiMsgs.push({sender:'user',text:'${q}'},{sender:'assistant',text:'You have 135 completed ECTS (GPA 3.64). CSS 215 and INF 318 are eligible now.'}); renderChat();">${q}</button>
+              `).join('')}
+            </div>
+          </div>
+        `;
+        return;
+      }
+      body.innerHTML = S.aiMsgs.map(m => m.sender === 'user' ? `
+        <div style="align-self:flex-end; background:var(--accent); color:#FFFFFF; padding:9px 12px; border-radius:8px; max-width:84%; font-size:13px;">${m.text}</div>
+      ` : `
+        <div style="align-self:flex-start; background:#FFFFFF; border:1px solid var(--border); padding:10px 12px; border-radius:8px; max-width:90%; font-size:13px;">
+          <div>${m.text}</div>
+          ${m.card ? `
+            <div style="margin-top:9px; padding:9px 10px; border:1px solid var(--border); border-radius:7px; background:var(--bg-subtle);">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+                <span style="font-weight:600;">${m.card.code} · ${m.card.ects} ECTS</span>
+                <span class="pill pill-ok">Eligible</span>
+              </div>
+              <div style="margin-bottom:8px;">${m.card.name}</div>
+              <div style="display:flex; justify-content:space-between; gap:6px;">
+                <button class="btn btn-sm" onclick="toggleChat(); openCourse('${m.card.code}')">Details →</button>
+                <button class="btn btn-sm ${m.card.added ? 'btn-danger' : 'btn-primary'}" onclick="m_toggleCard()">${m.card.added ? 'Remove from plan' : 'Add to plan'}</button>
+              </div>
+            </div>
+          ` : ''}
+        </div>
+      `).join('');
+    }
+
+    function m_toggleCard() {
+      const m = S.aiMsgs.find(x => x.card);
+      if (m) {
+        m.card.added = !m.card.added;
+        toast(m.card.added ? 'Added CSS 215 to semester plan' : 'Removed CSS 215 from semester plan');
+        renderChat();
+      }
+    }
+
+    function sendAiMsg() {
+      const inp = document.getElementById('ai-inp');
+      if (!inp.value.trim()) return;
+      S.aiMsgs.push({ sender: 'user', text: inp.value.trim() });
+      S.aiMsgs.push({ sender: 'assistant', text: 'Recorded in prototype. In production this queries /api/chat/message with full RAG context.' });
+      inp.value = '';
+      renderChat();
+    }
+
+    function switchRole(role) {
+      S.role = role;
+      ['Student', 'Advisor', 'Admin', 'Login'].forEach(r => {
+        const b = document.getElementById('pr-' + r);
+        b.style.background = r === role ? '#0F4C81' : 'transparent';
+        b.style.color = r === role ? '#FFFFFF' : '#CBD5E1';
+      });
+      if (role === 'Student') S.view = 'courses';
+      if (role === 'Advisor') S.view = 'adv-inbox';
+      if (role === 'Admin') S.view = 'adm-users';
+      render();
+    }
+
+    function navigate(v) {
+      S.view = v;
+      window.scrollTo(0, 0);
+      render();
+    }
+
+    function openCourse(code, mode) {
+      S.activeCourse = code || 'CSS 215';
+      S.courseMode = mode || (S.activeCourse === 'CSS 305' ? 'locked' : 'normal');
+      S.view = 'course-page';
+      window.scrollTo(0, 0);
+      render();
+    }
+
+    function openElective(groupLabel) {
+      S.electiveGroup = groupLabel || 'XXX 301 — Major Technical Elective 1';
+      S.view = 'electives-page';
+      window.scrollTo(0, 0);
+      render();
+    }
+
+    function renderEligPill(elig, missingCount) {
+      if (!elig) return '';
+      if (elig === 'eligible') return `<span class="pill pill-ok"><span class="dot" style="background:var(--ok-dot);"></span>Eligible</span>`;
+      if (elig === 'corequisite') return `<span class="pill pill-warn"><span class="dot" style="background:var(--warn-dot);"></span>Corequisite</span>`;
+      return `<span class="pill pill-err"><span class="dot" style="background:var(--err-dot);"></span>Not eligible${missingCount ? ` (${missingCount})` : ''}</span>`;
+    }
+
+    function renderSidebar() {
+      const navEl = document.getElementById('nav-list');
+      if (S.role === 'Student') {
+        const items = [
+          { id: 'courses', label: 'Courses & Schedule', icon: ICONS.book, match: ['courses', 'course-page', 'electives-page'] },
+          { id: 'progress', label: 'My Progress', icon: ICONS.chart, match: ['progress'] },
+          { id: 'recommendations', label: 'Recommendations', icon: ICONS.plan, match: ['recommendations'] },
+          { id: 'roadmap', label: 'Roadmap', icon: ICONS.map, match: ['roadmap'] },
+          { id: 'simulation', label: 'What-If Simulator', icon: ICONS.sim, match: ['simulation'] },
+          { id: 'messages', label: 'Messages', icon: ICONS.chat, badge: 1, match: ['messages'] },
+          { id: 'profile', label: 'My Profile', icon: ICONS.user, match: ['profile'] }
+        ];
+        navEl.innerHTML = items.map(it => `
+          <button class="nav-btn ${it.match.includes(S.view) ? 'active' : ''}" onclick="navigate('${it.id}')">
+            ${it.icon}<span style="flex:1;">${it.label}</span>
+            ${it.badge ? `<span style="background:#0F4C81; color:#FFFFFF; font-size:11.5px; padding:0 7px; border-radius:999px;">${it.badge}</span>` : ''}
+          </button>
+        `).join('');
+      } else if (S.role === 'Advisor') {
+        const items = [
+          { id: 'adv-inbox', label: 'Advisor Inbox', icon: ICONS.chat, badge: 3 },
+          { id: 'courses', label: 'Courses & Catalog', icon: ICONS.book },
+          { id: 'profile', label: 'Profile & Office Hours', icon: ICONS.user }
+        ];
+        navEl.innerHTML = items.map(it => `
+          <button class="nav-btn ${S.view === it.id ? 'active' : ''}" onclick="navigate('${it.id}')">
+            ${it.icon}<span style="flex:1;">${it.label}</span>
+            ${it.badge ? `<span style="background:#0F4C81; color:#FFFFFF; font-size:11.5px; padding:0 7px; border-radius:999px;">${it.badge}</span>` : ''}
+          </button>
+        `).join('');
+      } else {
+        const groups = [
+          { title: 'People & Access', items: [
+            { id: 'adm-users', label: 'Users Management', icon: ICONS.users },
+            { id: 'adm-groups', label: 'Groups & Advisors', icon: ICONS.users }
+          ]},
+          { title: 'Academic Structure', items: [
+            { id: 'adm-curriculums', label: 'Curriculums', icon: ICONS.file },
+            { id: 'adm-courses', label: 'Courses & Prereqs', icon: ICONS.book }
+          ]},
+          { title: 'AI, Analytics & Audit', items: [
+            { id: 'adm-rec', label: 'Recommendation Engine', icon: ICONS.sim },
+            { id: 'adm-guardrails', label: 'AI Guardrails', icon: ICONS.shield },
+            { id: 'adm-logs', label: 'Assistant Logs', icon: ICONS.chat },
+            { id: 'adm-analytics', label: 'Analytics', icon: ICONS.chart },
+            { id: 'adm-reports', label: 'Reports & Audit', icon: ICONS.file }
+          ]}
+        ];
+        navEl.innerHTML = groups.map(g => `
+          <div class="nav-group-label">${g.title}</div>
+          ${g.items.map(it => `
+            <button class="nav-btn ${S.view === it.id ? 'active' : ''}" onclick="navigate('${it.id}')">
+              ${it.icon}<span style="flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${it.label}</span>
+            </button>
+          `).join('')}
+        `).join('');
+      }
+
+      const userMeta = {
+        Student: { name: 'Alikhan Serikov', sub: '240103191 · Student' },
+        Advisor: { name: 'Dr. Dana Akhmetova', sub: 'd.akhmetova · Advisor' },
+        Admin: { name: 'System Registrar', sub: 'admin · Administrator' }
+      }[S.role] || { name: 'Alikhan Serikov', sub: 'Student' };
+
+      document.getElementById('sb-user').innerHTML = `
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:4px 6px;">
+          <div onclick="navigate('profile')" style="display:flex; align-items:center; gap:9px; cursor:pointer; min-width:0;">
+            <div style="width:30px; height:30px; border-radius:50%; background:#193B5C; color:#FFFFFF; display:flex; align-items:center; justify-content:center; font-size:12.5px; font-weight:600; flex-shrink:0;">${userMeta.name[0]}</div>
+            <div style="min-width:0;">
+              <div style="color:#FFFFFF; font-size:13px; font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${userMeta.name}</div>
+              <div style="color:var(--sb-text); font-size:11.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${userMeta.sub}</div>
+            </div>
+          </div>
+          <button onclick="switchRole('Login')" title="Sign out" style="background:transparent; border:none; color:var(--sb-text); cursor:pointer; padding:5px;">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          </button>
+        </div>
+      `;
+    }
+
+    /* =========================================================================
+       SCREEN 1: HOME PAGE (Basket + Local Plan + FULL 8-SEMESTER CURRICULUM LIST)
+       ========================================================================= */
+    function handleCourseSearch() {
+      const q = S.searchCode.trim();
+      if (!q) return;
+      if (/^XXX/i.test(q)) {
+        toast('Cannot search by elective placeholder code. Choose a specific course.');
+        return;
+      }
+      openCourse(q.toUpperCase());
+    }
+
+    function viewHome() {
+      return `
+        <div style="display:flex; flex-direction:column; gap:20px; width:100%;">
+          <!-- Top Bar: Title + Course Search -->
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap;">
+            <div>
+              <h1 class="t-page">Courses &amp; Schedule Planner</h1>
+              <div class="t-meta" style="margin-top:2px;">Alikhan Serikov · Information Systems (Software Engineering Track)</div>
+            </div>
+            <div style="display:flex; gap:8px; width:360px; max-width:100%;">
+              <input class="inp" style="flex:1;" placeholder="Search by course code, e.g. CSS 215" value="${S.searchCode}" oninput="S.searchCode=this.value" onkeydown="if(event.key==='Enter') handleCourseSearch()" />
+              <button class="btn btn-primary" onclick="handleCourseSearch()">Search</button>
+            </div>
+          </div>
+
+          <!-- Full-Width Vertical Stack: Course Basket above My Plan -->
+          <div style="display:flex; flex-direction:column; gap:18px; width:100%;">
+            <!-- Basket.jsx -->
+            <section class="card">
+              <div class="card-head">
+                <div style="display:flex; align-items:center; gap:10px;">
+                  <h2 class="t-section">Course Basket — 2026–2027 Fall</h2>
+                  <span class="pill pill-ok">Approved</span>
+                </div>
+                <span class="t-meta">Granted: 25 · Used: 20 · Left: 5</span>
+              </div>
+              <div class="tbl-wrap">
+                <table class="tbl">
+                  <thead>
+                    <tr>
+                      <th style="width:44px;">#</th>
+                      <th style="width:105px;">Course</th>
+                      <th style="width:64px;">N</th>
+                      <th style="width:64px;">P</th>
+                      <th>Course Name</th>
+                      <th style="width:64px;">Cr</th>
+                      <th style="width:64px;">ECTS</th>
+                      <th style="width:95px;">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr><td class="t-meta">1</td><td style="font-weight:500; color:var(--accent);">INF 202</td><td class="t-meta">01</td><td class="t-meta">03</td><td>Database Fundamentals</td><td>3</td><td>5</td><td><span class="pill pill-ok">First</span></td></tr>
+                    <tr><td class="t-meta">2</td><td style="font-weight:500; color:var(--accent);">CSS 216</td><td class="t-meta">01</td><td class="t-meta">01</td><td>Web Application Development</td><td>3</td><td>5</td><td><span class="pill pill-ok">First</span></td></tr>
+                    <tr><td class="t-meta">3</td><td style="font-weight:500; color:var(--accent);">CSS 214</td><td class="t-meta">02</td><td class="t-meta">02</td><td>Operating Systems Concepts</td><td>3</td><td>5</td><td><span class="pill pill-ok">First</span></td></tr>
+                    <tr><td class="t-meta">4</td><td style="font-weight:500; color:var(--accent);">MDE 204</td><td class="t-meta">04</td><td class="t-meta">04</td><td>Academic Writing &amp; Research Methods</td><td>2</td><td>5</td><td><span class="pill pill-ok">First</span></td></tr>
+                    <tr class="row-total">
+                      <td colspan="5">Total</td><td>11</td><td>20</td><td></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            <!-- Local My Plan (planStore) -->
+            <section class="card">
+              <div class="card-head">
+                <h2 class="t-section">My Plan</h2>
+                <span class="t-meta">Stored locally · Not submitted to SDU</span>
+              </div>
+              <div class="card-body" style="display:flex; flex-direction:column; gap:12px;">
+                ${S.localPlan.length === 0 ? `<div class="t-meta">Empty — choose course sections via Choose or Search.</div>` : S.localPlan.map(p => `
+                  <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 12px; border:1px solid var(--border); border-radius:8px; background:var(--bg-subtle);">
+                    <div>
+                      <div><span style="font-weight:600; color:var(--accent);">${p.code}</span> · <span style="font-weight:500;">${p.name}</span></div>
+                      <div class="t-meta" style="margin-top:3px;">${p.n} · ${p.p}</div>
+                    </div>
+                    <div style="display:flex; gap:6px;">
+                      <button class="btn btn-sm" onclick="openCourse('${p.code}')">Open</button>
+                      <button class="btn btn-sm btn-danger" onclick="S.localPlan=[]; render(); toast('Dropped from local plan');">Drop</button>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </section>
+          </div>
+
+          <!-- FULL 8-SEMESTER PROGRAM CURRICULUM LIST (Curriculum.jsx) -->
+          <section class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="t-section">Information Systems — Program Curriculum</h2>
+                <div class="t-meta" style="margin-top:2px;">Track: Software Engineering · All 8 semesters</div>
+              </div>
+              <div style="display:flex; gap:14px; flex-wrap:wrap;">
+                <span class="t-meta" style="display:inline-flex; align-items:center; gap:5px;"><span class="dot" style="background:var(--ok-dot);"></span>Passed</span>
+                <span class="t-meta" style="display:inline-flex; align-items:center; gap:5px;"><span class="dot" style="background:var(--warn-dot);"></span>In Progress</span>
+                <span class="t-meta" style="display:inline-flex; align-items:center; gap:5px;"><span class="dot" style="background:var(--err-dot);"></span>Failed</span>
+                <span class="t-meta" style="display:inline-flex; align-items:center; gap:5px;"><span class="dot" style="background:var(--accent);"></span>Not Taken</span>
+              </div>
+            </div>
+
+            <div style="padding:18px; display:flex; flex-direction:column; gap:22px;">
+              ${CURRICULUM_SEMESTERS.map(sem => {
+                const sumEcts = sem.courses.reduce((a, c) => a + c.ects, 0);
+                return `
+                  <div style="border:1px solid var(--border); border-radius:8px; overflow:hidden;">
+                    <div style="padding:10px 16px; background:var(--bg-subtle); border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between;">
+                      <span style="font-weight:600; font-size:13.5px;">Semester ${sem.no} ${sem.no === 4 ? '<span class="pill pill-accent" style="margin-left:8px;">Current</span>' : ''}</span>
+                      <span class="t-meta">Sum ECTS: <strong style="color:var(--text-primary); font-weight:600;">${sumEcts}</strong></span>
+                    </div>
+                    <div class="tbl-wrap">
+                      <table class="tbl">
+                        <thead>
+                          <tr>
+                            <th style="width:44px;">#</th>
+                            <th style="width:120px;">Course Code</th>
+                            <th>Course Name</th>
+                            <th style="width:65px;">Theory</th>
+                            <th style="width:65px;">Practice</th>
+                            <th style="width:60px;">Cr</th>
+                            <th style="width:65px;">ECTS</th>
+                            <th style="width:210px;">Grade &amp; Eligibility</th>
+                            <th style="width:105px; text-align:right;">Action</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          ${sem.courses.map((c, idx) => {
+                            const statusDot = c.status === 'passed' ? 'var(--ok-dot)' : c.status === 'taken' ? 'var(--warn-dot)' : c.status === 'failed' ? 'var(--err-dot)' : 'var(--accent)';
+                            const gradeLabel = c.grade ? `<span style="font-weight:500; margin-right:6px;">${c.grade}</span>` : '';
+                            return `
+                              <tr>
+                                <td class="t-meta">${idx + 1}</td>
+                                <td style="font-weight:500; color:var(--accent);">
+                                  <span style="display:inline-flex; align-items:center; gap:7px;">
+                                    <span class="dot" style="background:${statusDot};"></span>${c.code}
+                                  </span>
+                                </td>
+                                <td>
+                                  <div style="font-weight:400;">${c.name}</div>
+                                  ${c.isElective ? `<div class="t-meta">Elective group · ${c.candidates.length} candidate courses (${c.candidates.join(', ')})</div>` : ''}
+                                </td>
+                                <td class="t-meta">${c.teor}</td>
+                                <td class="t-meta">${c.pr}</td>
+                                <td class="t-meta">${c.cr}</td>
+                                <td style="font-weight:500;">${c.ects}</td>
+                                <td>
+                                  <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                                    ${gradeLabel}
+                                    ${c.status === 'passed' && !c.elig ? `<span class="pill pill-ok">Passed</span>` : ''}
+                                    ${c.status === 'taken' ? `<span class="pill pill-warn">In Progress</span>` : ''}
+                                    ${c.elig ? renderEligPill(c.elig, c.missing ? c.missing.length : 0) : ''}
+                                  </div>
+                                </td>
+                                <td style="text-align:right;">
+                                  ${c.status !== 'passed' ? (
+                                    c.isElective
+                                      ? `<button class="btn btn-sm" onclick="openElective('${c.code} — ${c.name}')">Choose</button>`
+                                      : `<button class="btn btn-sm" onclick="openCourse('${c.code}', '${c.elig === 'not_eligible' ? 'locked' : 'normal'}')">Choose</button>`
+                                  ) : `<span class="t-meta">—</span>`}
+                                </td>
+                              </tr>
+                            `;
+                          }).join('')}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </section>
+        </div>
+      `;
+    }
+
+    /* =========================================================================
+       SCREEN 2: COURSE PAGE (PrerequisitePanel + SectionTable N/P/L + 14-Slot Grid)
+       ========================================================================= */
+    function viewCoursePage() {
+      const isLocked = S.courseMode === 'locked';
+      const isUnavail = S.courseMode === 'unavailable';
+      const hasConflict = S.draftP === 'P2' && !isUnavail;
+
+      const slots = Array.from({ length: 14 }, (_, i) => {
+        const sh = String(8 + i).padStart(2, '0') + ':30';
+        const eh = String(9 + i).padStart(2, '0') + ':20';
+        return { row: i, start: sh, end: eh };
+      });
+
+      return `
+        <div style="display:flex; flex-direction:column; gap:18px; width:100%;">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+            <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+              <button class="btn btn-sm" onclick="navigate('courses')">← Back to courses</button>
+              <h1 class="t-page">${S.activeCourse} — ${isLocked ? 'Advanced Database Management Systems' : 'Data Structures & Algorithms'}</h1>
+              <span class="t-meta">[2+1+0] / 5 ECTS</span>
+              ${renderEligPill(isLocked ? 'not_eligible' : 'eligible', isLocked ? 1 : 0)}
+            </div>
+            <!-- Interactive State Switcher to preview all CoursePage edge states -->
+            <div class="seg">
+              <button class="seg-btn ${S.courseMode === 'normal' ? 'active' : ''}" onclick="S.courseMode='normal'; S.activeCourse='CSS 215'; render();">State: Eligible</button>
+              <button class="seg-btn ${S.courseMode === 'locked' ? 'active' : ''}" onclick="S.courseMode='locked'; S.activeCourse='CSS 305'; render();">State: Locked</button>
+              <button class="seg-btn ${S.courseMode === 'unavailable' ? 'active' : ''}" onclick="S.courseMode='unavailable'; render();">State: SDU Offline Fallback</button>
+            </div>
+          </div>
+
+          <!-- PrerequisitePanel.jsx -->
+          ${isLocked ? `
+            <div class="card" style="padding:14px 18px; border-left:3px solid var(--err-dot);">
+              <div style="font-weight:600; color:var(--err-text); margin-bottom:6px;">Course is not eligible: prerequisites not satisfied</div>
+              <div style="display:flex; align-items:center; justify-content:space-between; padding:8px 12px; border:1px solid var(--err-border); border-radius:7px; background:var(--err-bg);">
+                <span><strong>CSS 215</strong> — Data Structures &amp; Algorithms · Minimum grade required: <strong>D</strong></span>
+                <button class="btn btn-sm" onclick="openCourse('CSS 215', 'normal')">View CSS 215 →</button>
+              </div>
+            </div>
+          ` : `
+            <div class="alert alert-ok">
+              <span>All prerequisites are satisfied. Course is eligible for registration.</span>
+            </div>
+          `}
+
+          ${isUnavail ? `
+            <section class="card" style="padding:18px; border-left:3px solid var(--accent); display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+              <div>
+                <div class="t-section">Live Section Quotas Temporarily Unavailable</div>
+                <div class="t-meta" style="margin-top:4px;">Course metadata and eligibility were loaded from your academic profile while live SDU portal slots are syncing.</div>
+              </div>
+              <button class="btn btn-primary" onclick="S.courseMode='normal'; render(); toast('Reloaded live sections');">Retry Loading Sections</button>
+            </section>
+          ` : `
+            <div style="display:grid; grid-template-columns:1.1fr 1fr; gap:18px; align-items:start;">
+              <!-- Left Column: Step 1 Lecture, Step 2 Practice, Step 3 Lab -->
+              <div style="display:flex; flex-direction:column; gap:16px;">
+                <section class="card">
+                  <div class="card-head">
+                    <h2 class="t-card-title">Step 1 · Theory (Lecture) Sections</h2>
+                    <span class="t-meta">Select 1 lecture</span>
+                  </div>
+                  <div class="tbl-wrap">
+                    <table class="tbl">
+                      <thead><tr><th style="width:36px;"></th><th>Section</th><th>Type</th><th>Teacher</th><th>Quota</th><th>Enrolled</th><th>Time</th><th>Availability</th></tr></thead>
+                      <tbody>
+                        ${[
+                          { id: 'N1', sec: '01', t: 'Prof. A. Karimov', q: 30, e: 18, time: '1.09:30, 1.10:30', ok: true },
+                          { id: 'N2', sec: '02', t: 'Dr. M. Suleimenov', q: 30, e: 25, time: '4.14:30, 4.15:30', ok: true },
+                          { id: 'N3', sec: '03', t: 'Prof. A. Karimov', q: 30, e: 30, time: '2.09:30, 2.10:30', ok: false }
+                        ].map(r => `
+                          <tr onclick="${r.ok ? `S.draftN='${r.id}'; render();` : ''}" style="cursor:${r.ok ? 'pointer' : 'not-allowed'}; ${S.draftN === r.id ? 'background:var(--accent-soft);' : (!r.ok ? 'opacity:0.55;' : '')}">
+                            <td><input type="radio" ${S.draftN === r.id ? 'checked' : ''} ${!r.ok ? 'disabled' : ''} /></td>
+                            <td style="font-weight:500;">${S.activeCourse.replace(' ','')}.${r.sec}</td>
+                            <td class="t-meta">N</td>
+                            <td>${r.t}</td>
+                            <td class="t-meta">${r.q}</td>
+                            <td class="t-meta">${r.e}</td>
+                            <td class="t-meta">${r.time}</td>
+                            <td>${r.ok ? `<span class="pill pill-ok">Available</span>` : `<span class="pill pill-err">Quota full</span>`}</td>
+                          </tr>
+                        `).join('')}
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+
+                <section class="card">
+                  <div class="card-head">
+                    <h2 class="t-card-title">Step 2 · Practice Sections</h2>
+                    <span class="t-meta">Linked to selected lecture (Click 02 to test conflict)</span>
+                  </div>
+                  <div class="tbl-wrap">
+                    <table class="tbl">
+                      <thead><tr><th style="width:36px;"></th><th>Section</th><th>Type</th><th>Teacher</th><th>Quota</th><th>Enrolled</th><th>Time</th><th>Availability</th></tr></thead>
+                      <tbody>
+                        ${[
+                          { id: 'P1', sec: '01', t: 'B. Nurlanov', q: 20, e: 14, time: '2.11:30' },
+                          { id: 'P2', sec: '02', t: 'B. Nurlanov', q: 20, e: 19, time: '3.10:30' }
+                        ].map(r => `
+                          <tr onclick="S.draftP='${r.id}'; render();" style="cursor:pointer; ${S.draftP === r.id ? 'background:var(--accent-soft);' : ''}">
+                            <td><input type="radio" ${S.draftP === r.id ? 'checked' : ''} /></td>
+                            <td style="font-weight:500;">${S.activeCourse.replace(' ','')}.${r.sec}</td>
+                            <td class="t-meta">P</td>
+                            <td>${r.t}</td>
+                            <td class="t-meta">${r.q}</td>
+                            <td class="t-meta">${r.e}</td>
+                            <td class="t-meta">${r.time}</td>
+                            <td><span class="pill pill-ok">Available</span></td>
+                          </tr>
+                        `).join('')}
+                      </tbody>
+                    </table>
+                  </div>
+                  <div style="padding:12px 18px; border-top:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+                    <span class="t-meta">${isLocked ? 'Registration blocked: prerequisites missing' : 'Saved locally to your private study plan'}</span>
+                    <button class="btn btn-primary" ${isLocked ? 'disabled' : ''} onclick="toast('Course ${S.activeCourse} added to local plan'); navigate('courses');">Add to Plan</button>
+                  </div>
+                </section>
+
+                ${hasConflict ? `
+                  <div class="alert alert-err">
+                    <span>Selected slot Wed 10:30 conflicts with INF 202 [01-N] in your basket — highlighted in red on the grid.</span>
+                  </div>
+                ` : ''}
+              </div>
+
+              <!-- Right Column: Complete 14-Slot Weekly Schedule Grid (08:30 - 22:20) -->
+              <section class="card" style="overflow:hidden;">
+                <div class="card-head">
+                  <h2 class="t-card-title">Course Schedule (08:30 – 22:20)</h2>
+                  <div style="display:flex; gap:8px;">
+                    <span class="pill pill-ok">In Basket</span>
+                    <span class="pill pill-accent">Selected</span>
+                    <span class="pill pill-err">Conflict</span>
+                  </div>
+                </div>
+                <div class="tbl-wrap">
+                  <table class="sched-grid">
+                    <thead>
+                      <tr><th style="width:62px;">Time</th><th>Mon</th><th>Tue</th><th>Wed</th><th>Thu</th><th>Fri</th><th>Sat</th></tr>
+                    </thead>
+                    <tbody>
+                      ${slots.map(s => `
+                        <tr>
+                          <td class="sched-time">${s.start}<br/>${s.end}</td>
+                          ${[0,1,2,3,4,5].map(d => {
+                            const chips = [];
+                            if (d === 2 && s.row === 2) chips.push({ cls: hasConflict ? 'chip-conflict' : 'chip-basket', txt: 'INF 202 [01-N]' });
+                            if (d === 0 && s.row === 5) chips.push({ cls: 'chip-basket', txt: 'CSS 216 [01-N]' });
+                            if (d === 3 && s.row === 3) chips.push({ cls: 'chip-basket', txt: 'CSS 214 [02-N]' });
+                            if (d === 4 && s.row === 1) chips.push({ cls: 'chip-basket', txt: 'MDE 204 [04-N]' });
+                            if (S.draftN === 'N1' && d === 0 && (s.row === 1 || s.row === 2)) chips.push({ cls: 'chip-draft', txt: S.activeCourse + ' [01-N]' });
+                            if (S.draftN === 'N2' && d === 3 && (s.row === 6 || s.row === 7)) chips.push({ cls: 'chip-draft', txt: S.activeCourse + ' [02-N]' });
+                            if (S.draftP === 'P1' && d === 1 && s.row === 3) chips.push({ cls: 'chip-draft', txt: S.activeCourse + ' [01-P]' });
+                            if (S.draftP === 'P2' && d === 2 && s.row === 2) chips.push({ cls: 'chip-conflict', txt: S.activeCourse + ' [02-P]' });
+                            return `<td>${chips.map(c => `<div class="sched-chip ${c.cls}">${c.txt}</div>`).join('')}</td>`;
+                          }).join('')}
+                        </tr>
+                      `).join('')}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    /* =========================================================================
+       SCREEN 3: ELECTIVES PAGE (ElectivesPage.jsx)
+       ========================================================================= */
+    function viewElectivesPage() {
+      const opts = [
+        { code: 'CSS 410', name: 'Natural Language Processing', cr: 3, ects: 5 },
+        { code: 'CSS 412', name: 'Computer Vision & Image Processing', cr: 3, ects: 5 },
+        { code: 'INF 420', name: 'Enterprise Systems Architecture', cr: 3, ects: 5 },
+        { code: 'CSS 445', name: 'Distributed Systems', cr: 3, ects: 5 }
+      ];
+      return `
+        <div style="display:flex; flex-direction:column; gap:18px; width:100%;">
+          <div style="display:flex; align-items:center; gap:12px;">
+            <button class="btn btn-sm" onclick="navigate('courses')">← Back to courses</button>
+            <h1 class="t-page">Elective — ${S.electiveGroup}</h1>
+          </div>
+          <section class="card">
+            <div class="card-head">
+              <h2 class="t-section">Available Courses (${opts.length})</h2>
+              <span class="t-meta">Choose a course from this elective group to inspect sections</span>
+            </div>
+            <div class="tbl-wrap">
+              <table class="tbl">
+                <thead><tr><th style="width:50px;">#</th><th style="width:130px;">Course Code</th><th>Course Name</th><th style="width:80px;">Cr</th><th style="width:80px;">ECTS</th><th style="width:110px; text-align:right;">Action</th></tr></thead>
+                <tbody>
+                  ${opts.map((c, i) => `
+                    <tr>
+                      <td class="t-meta">${i + 1}</td>
+                      <td style="font-weight:500; color:var(--accent);">${c.code}</td>
+                      <td>${c.name}</td>
+                      <td class="t-meta">${c.cr}</td>
+                      <td>${c.ects}</td>
+                      <td style="text-align:right;"><button class="btn btn-sm btn-primary" onclick="openCourse('${c.code}', 'normal')">Choose</button></td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      `;
+    }
+
+    /* =========================================================================
+       SCREEN 4: PROGRESS & TRANSCRIPT PAGE (ProgressPage.jsx — Full US9 & US10)
+       ========================================================================= */
+    function addDemoGrade() {
+      const c = document.getElementById('m-code').value;
+      const g = document.getElementById('m-grade').value;
+      const s = Number(document.getElementById('m-sem').value);
+      S.transcriptRows.push({ id: Date.now(), sem: s, code: c, name: 'Selected Catalog Course', ects: 5, grade: g, src: 'Manual Entry' });
+      toast(`Added ${c} (Grade ${g}, Semester ${s})`);
+      render();
+    }
+
+    function viewProgress() {
+      return `
+        <div style="display:flex; flex-direction:column; gap:20px; width:100%;">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+            <div>
+              <h1 class="t-page">Academic Progress &amp; My Transcript</h1>
+              <div class="t-meta" style="margin-top:2px;">Program: Information Systems · ECTS-Weighted Official University GPA</div>
+            </div>
+            <div style="display:flex; gap:8px;">
+              <button class="btn" onclick="document.getElementById('tr-block').scrollIntoView({behavior:'smooth'})">Upload / Edit Transcript</button>
+              <button class="btn btn-primary" onclick="navigate('recommendations')">Recommendations →</button>
+            </div>
+          </div>
+
+          <!-- 4 Full-Width Clean KPI Cards -->
+          <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:16px;">
+            <div class="card" style="padding:18px;">
+              <div style="display:flex; justify-content:space-between; align-items:center;"><span class="t-meta">Cumulative GPA</span><span class="pill pill-neutral">4.00 Scale</span></div>
+              <div class="t-kpi" style="margin:8px 0 4px;">3.64</div>
+              <div class="t-meta">Weighted by course ECTS</div>
+            </div>
+            <div class="card" style="padding:18px;">
+              <div style="display:flex; justify-content:space-between; align-items:center;"><span class="t-meta">Completed Credits</span><span class="pill pill-ok">56%</span></div>
+              <div class="t-kpi" style="margin:8px 0 4px;">135 <span class="t-meta">/ 240 ECTS</span></div>
+              <div class="t-meta">105 ECTS remaining</div>
+            </div>
+            <div class="card" style="padding:18px;">
+              <span class="t-meta">Active &amp; Planned Load</span>
+              <div class="t-kpi" style="margin:8px 0 4px;">25 <span class="t-meta">ECTS</span></div>
+              <div class="t-meta">20 in progress · 5 planned</div>
+            </div>
+            <div class="card" style="padding:18px;">
+              <span class="t-meta">Semesters Completed</span>
+              <div class="t-kpi" style="margin:8px 0 4px;">3</div>
+              <div class="t-meta">Synced with Eligibility</div>
+            </div>
+          </div>
+
+          <!-- Degree Progress Bar + SVG Semester GPA Trend Chart -->
+          <div style="display:grid; grid-template-columns:1fr 1.35fr; gap:18px;">
+            <section class="card" style="padding:18px; display:flex; flex-direction:column; justify-content:space-between;">
+              <div>
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                  <h2 class="t-section">Degree Completion</h2>
+                  <span style="font-weight:600;">135 / 240 ECTS (56%)</span>
+                </div>
+                <div style="height:12px; background:var(--bg-muted); border-radius:999px; overflow:hidden; margin-bottom:16px;">
+                  <div style="width:56%; height:100%; background:var(--accent);"></div>
+                </div>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                  <div style="padding:10px 12px; background:var(--bg-subtle); border:1px solid var(--border); border-radius:8px;"><div class="t-meta">Completed</div><div style="font-weight:600; margin-top:2px;">135 ECTS</div></div>
+                  <div style="padding:10px 12px; background:var(--bg-subtle); border:1px solid var(--border); border-radius:8px;"><div class="t-meta">In Progress</div><div style="font-weight:600; margin-top:2px;">20 ECTS</div></div>
+                  <div style="padding:10px 12px; background:var(--bg-subtle); border:1px solid var(--border); border-radius:8px;"><div class="t-meta">Approved Plan</div><div style="font-weight:600; margin-top:2px;">18 ECTS</div></div>
+                  <div style="padding:10px 12px; background:var(--bg-subtle); border:1px solid var(--border); border-radius:8px;"><div class="t-meta">Remaining</div><div style="font-weight:600; margin-top:2px;">105 ECTS</div></div>
+                </div>
+              </div>
+            </section>
+
+            <section class="card" style="padding:18px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+                <h2 class="t-section">GPA per Semester Trend</h2>
+                <div style="display:flex; gap:14px;" class="t-meta">
+                  <span>● Semester GPA</span>
+                  <span>- - Cumulative GPA (3.64)</span>
+                </div>
+              </div>
+              <svg viewBox="0 0 640 170" style="width:100%; height:auto; display:block;">
+                ${[0,1,2,3,4].map(g => {
+                  const y = 140 - g * 30;
+                  return `<line x1="36" y1="${y}" x2="616" y2="${y}" stroke="${g===0?'#CBD5E1':'#F1F5F9'}" /><text x="28" y="${y+4}" text-anchor="end" font-size="11" fill="#64748B">${g}.0</text>`;
+                }).join('')}
+                <line x1="36" y1="31" x2="616" y2="31" stroke="#64748B" stroke-dasharray="5 4" />
+                <path d="M 100 140 L 100 32 L 280 38 L 460 26 L 460 140 Z" fill="rgba(15, 76, 129, 0.07)" />
+                <polyline fill="none" stroke="#0F4C81" stroke-width="2.2" points="100,32 280,38 460,26" />
+                ${[[100,32,'Sem 1','3.60','27 ECTS'],[280,38,'Sem 2','3.42','23 ECTS'],[460,26,'Sem 3','3.84','24 ECTS']].map(p => `
+                  <circle cx="${p[0]}" cy="${p[1]}" r="4.5" fill="#FFFFFF" stroke="#0F4C81" stroke-width="2.2" />
+                  <text x="${p[0]}" y="${p[1]-10}" text-anchor="middle" font-size="11.5" font-weight="600" fill="#111827">${p[3]}</text>
+                  <text x="${p[0]}" y="156" text-anchor="middle" font-size="11.5" font-weight="500" fill="#111827">${p[2]}</text>
+                `).join('')}
+              </svg>
+            </section>
+          </div>
+
+          <!-- Semester Performance Accordions -->
+          <section class="card">
+            <div class="card-head"><h2 class="t-section">Academic Performance by Semester</h2></div>
+            <div style="padding:14px 18px; display:flex; flex-direction:column; gap:10px;">
+              ${CURRICULUM_SEMESTERS.slice(0, 4).map(sem => {
+                const open = !!S.openAcc[sem.no];
+                return `
+                  <div style="border:1px solid var(--border); border-radius:8px; overflow:hidden;">
+                    <div onclick="S.openAcc[${sem.no}]=!S.openAcc[${sem.no}]; render();" style="padding:10px 14px; background:var(--bg-subtle); display:flex; justify-content:space-between; align-items:center; cursor:pointer;">
+                      <span style="font-weight:500;">${open ? '▾' : '▸'} Semester ${sem.no}</span>
+                      <span class="pill pill-neutral">${sem.no === 4 ? 'In Progress' : 'Sem GPA: 3.64'}</span>
+                    </div>
+                    ${open ? `
+                      <table class="tbl">
+                        <thead><tr><th>Code</th><th>Course Title</th><th>ECTS</th><th>Grade</th><th>Status</th><th>Source</th></tr></thead>
+                        <tbody>
+                          ${sem.courses.map(c => `
+                            <tr>
+                              <td style="font-weight:500; color:var(--accent);">${c.code}</td>
+                              <td>${c.name}</td>
+                              <td>${c.ects} ECTS</td>
+                              <td style="font-weight:500;">${c.grade || '—'}</td>
+                              <td>${c.status === 'passed' ? `<span class="pill pill-ok">Completed</span>` : c.status === 'failed' ? `<span class="pill pill-err">Failed</span>` : `<span class="pill pill-warn">In Progress</span>`}</td>
+                              <td class="t-meta">SDU Portal</td>
+                            </tr>
+                          `).join('')}
+                        </tbody>
+                      </table>
+                    ` : ''}
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </section>
+
+          <!-- Block 2: Transcript Upload, Mapping Preview & Manual Entry (US9) -->
+          <section id="tr-block" class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="t-section">My Transcript — File Upload &amp; Manual Grade Entry</h2>
+                <div class="t-meta">Supports PDF, XLSX, CSV with catalog mapping review before saving</div>
+              </div>
+              <div style="display:flex; gap:6px;">
+                <button class="btn btn-sm" onclick="S.transcriptPreview=true; S.transcriptScanErr=false; render();">Preview Mapping UI</button>
+                <button class="btn btn-sm" onclick="S.transcriptScanErr=true; S.transcriptPreview=false; render();">Preview Unreadable Scan Alert</button>
+                <button class="btn btn-sm btn-primary" onclick="S.transcriptPreview=true; S.transcriptScanErr=false; render();">Select Transcript File</button>
+              </div>
+            </div>
+
+            <div class="card-body" style="display:flex; flex-direction:column; gap:18px;">
+              ${S.transcriptScanErr ? `
+                <div class="alert alert-err">
+                  <span>Could not recognize the file (scanned image without text layer). Please enter completed courses manually below.</span>
+                  <button class="btn btn-sm" onclick="S.transcriptScanErr=false; render();">Dismiss</button>
+                </div>
+              ` : ''}
+
+              ${S.transcriptPreview ? `
+                <div style="border:1px solid var(--accent-border); border-radius:8px; overflow:hidden;">
+                  <div style="padding:10px 14px; background:var(--accent-soft); display:flex; justify-content:space-between; align-items:center;">
+                    <span style="font-weight:600; color:var(--accent);">Review Recognized Courses — official_transcript.pdf</span>
+                    <span class="pill pill-warn">1 Unmapped Row</span>
+                  </div>
+                  <table class="tbl">
+                    <thead><tr><th>Detected in File</th><th>Status</th><th>Catalog Course Mapping</th><th>Semester</th><th>Grade</th><th></th></tr></thead>
+                    <tbody>
+                      <tr><td><strong>CSS 105</strong> Intro Programming</td><td><span class="pill pill-ok">Matched</span></td><td><select class="sel" style="width:100%;"><option>CSS 105 — Fundamentals of Programming (5 ECTS)</option></select></td><td>Sem 1</td><td>A</td><td><button class="btn btn-sm btn-danger">Omit</button></td></tr>
+                      <tr><td><strong>OLD 201</strong> Legacy DB</td><td><span class="pill pill-err">Map Required</span></td><td><select class="sel" style="width:100%; border-color:var(--err-dot);"><option>-- Map to Catalog Course --</option><option>INF 202 — Database Fundamentals (5 ECTS)</option></select></td><td>Sem 3</td><td>B+</td><td><button class="btn btn-sm btn-danger">Omit</button></td></tr>
+                    </tbody>
+                  </table>
+                  <div style="padding:10px 14px; border-top:1px solid var(--border); display:flex; justify-content:flex-end; gap:8px;">
+                    <button class="btn btn-sm" onclick="S.transcriptPreview=false; render();">Discard</button>
+                    <button class="btn btn-sm btn-primary" onclick="S.transcriptPreview=false; toast('Saved recognized courses to profile'); render();">Confirm &amp; Save to Profile</button>
+                  </div>
+                </div>
+              ` : ''}
+
+              <!-- Manual Entry Row -->
+              <div style="display:grid; grid-template-columns:2fr 1fr 1fr auto; gap:12px; align-items:end; padding:14px; background:var(--bg-subtle); border:1px solid var(--border); border-radius:8px;">
+                <div>
+                  <label class="t-label">Catalog Course</label>
+                  <select id="m-code" class="sel" style="width:100%;">
+                    <option value="CSS 215">CSS 215 — Data Structures &amp; Algorithms (5 ECTS)</option>
+                    <option value="INF 318">INF 318 — Computer Networks (5 ECTS)</option>
+                    <option value="CSS 220">CSS 220 — Human-Computer Interaction (5 ECTS)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="t-label">Semester</label>
+                  <select id="m-sem" class="sel" style="width:100%;"><option value="1">Semester 1</option><option value="2">Semester 2</option><option value="3">Semester 3</option><option value="4">Semester 4</option></select>
+                </div>
+                <div>
+                  <label class="t-label">Final Grade</label>
+                  <select id="m-grade" class="sel" style="width:100%;"><option>A</option><option>A-</option><option>B+</option><option>B</option><option>C+</option><option>FX</option></select>
+                </div>
+                <button class="btn btn-primary" onclick="addDemoGrade()">Add Grade</button>
+              </div>
+
+              <!-- Saved Transcript Entries -->
+              <div>
+                <div style="font-weight:600; margin-bottom:8px;">Saved Transcript Records (${S.transcriptRows.length})</div>
+                <table class="tbl" style="border:1px solid var(--border); border-radius:8px; overflow:hidden;">
+                  <thead><tr><th>Semester</th><th>Code</th><th>Course Title</th><th>ECTS</th><th>Grade</th><th>Source</th><th style="text-align:right;">Action</th></tr></thead>
+                  <tbody>
+                    ${S.transcriptRows.map(r => `
+                      <tr>
+                        <td class="t-meta">Sem ${r.sem}</td>
+                        <td style="font-weight:500; color:var(--accent);">${r.code}</td>
+                        <td>${r.name}</td>
+                        <td>${r.ects} ECTS</td>
+                        <td><span class="pill pill-ok">${r.grade}</span></td>
+                        <td class="t-meta">${r.src}</td>
+                        <td style="text-align:right;"><button class="btn btn-sm btn-danger" onclick="S.transcriptRows=S.transcriptRows.filter(x=>x.id!==${r.id}); render();">Delete</button></td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+        </div>
+      `;
+    }
+
+    /* =========================================================================
+       SCREEN 5: RECOMMENDATIONS & SEMESTER PLAN (RecommendationsPage.jsx)
+       ========================================================================= */
+    function toggleFeedback(code, val, mandatory) {
+      if (val === false && mandatory) {
+        toast('Mandatory courses cannot be hidden');
+        return;
+      }
+      S.feedback[code] = S.feedback[code] === val ? null : val;
+      render();
+    }
+
+    function viewRecommendations() {
+      const allEligible = [
+        { code: 'MDE 191', name: 'Foreign Language 1 (Turkish)', sem: 2, ects: 3, mandatory: true, retake: true, score: 890, reason: 'Failed previously (FX) — priority retake required.' },
+        { code: 'CSS 215', name: 'Data Structures & Algorithms', sem: 4, ects: 5, mandatory: true, retake: false, score: 820, reason: 'Prerequisite for CSS 305 Databases and CSS 312 Algorithms.' },
+        { code: 'INF 318', name: 'Computer Networks', sem: 5, ects: 5, mandatory: true, retake: false, score: 740, reason: 'Core requirement unlocking Cloud Computing & Security.' },
+        { code: 'CSS 320', name: 'Software Engineering', sem: 5, ects: 5, mandatory: true, retake: false, score: 720, reason: 'Required before Senior Capstone Project 1.' },
+        { code: 'CSS 220', name: 'Human-Computer Interaction', sem: 6, ects: 5, mandatory: false, retake: false, score: 685, reason: 'High alignment with your Software Engineering track.' },
+        { code: 'CSS 342', name: 'Mobile Application Development', sem: 6, ects: 5, mandatory: false, retake: false, score: 640, reason: 'Eligible elective with open section capacity.' }
+      ].filter(c => {
+        if (S.recFilter === 'interested' && S.feedback[c.code] !== true) return false;
+        if (S.recFilter === 'retake' && !c.retake) return false;
+        if (S.recFilter === 'mandatory' && !c.mandatory) return false;
+        if (S.recFilter === 'elective' && c.mandatory) return false;
+        if (S.recSearch && !`${c.code} ${c.name}`.toLowerCase().includes(S.recSearch.toLowerCase())) return false;
+        return true;
+      });
+
+      const planEcts = S.savedSemesterPlan.reduce((a, c) => a + c.ects, 0);
+
+      return `
+        <div style="display:flex; flex-direction:column; gap:20px; width:100%;">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap;">
+            <div>
+              <h1 class="t-page">Course Recommendations &amp; Semester Plan</h1>
+              <div class="t-meta" style="margin-top:2px;">Cumulative GPA: 3.64 · Target: Semester 5 · Policy Ceiling: 21 ECTS</div>
+            </div>
+            <button class="btn" onclick="navigate('simulation')">What-If Simulator →</button>
+          </div>
+
+          <!-- Block 1: Personalized Semester Study Plan (US17 — Unified SDU Blue Palette!) -->
+          <section class="card">
+            <div class="card-head">
+              <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                <h2 class="t-section">Personalized Semester Study Plan</h2>
+                <span class="pill pill-accent">${planEcts} / 21 ECTS</span>
+                <span class="pill pill-ok">Approved &amp; Saved on Roadmap</span>
+              </div>
+              <div style="display:flex; gap:8px;">
+                <button class="btn btn-sm" onclick="toast('Regenerated balanced semester plan')">Regenerate Plan</button>
+                <button class="btn btn-sm btn-primary" onclick="toast('Study plan saved and synced to Roadmap')">Approve &amp; Save Plan</button>
+                <button class="btn btn-sm" onclick="navigate('roadmap')">View on Roadmap →</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:14px;">
+                ${S.savedSemesterPlan.map(c => `
+                  <div style="border:1px solid var(--border); border-radius:8px; padding:14px; display:flex; flex-direction:column; justify-content:space-between; gap:10px; background:var(--bg-surface);">
+                    <div>
+                      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                        <span style="font-weight:600; color:var(--accent);">${c.code}</span>
+                        <div style="display:flex; gap:4px;">
+                          ${c.retake ? `<span class="pill pill-err">Retake</span>` : c.mandatory ? `<span class="pill pill-neutral">Mandatory</span>` : `<span class="pill pill-accent">Elective</span>`}
+                          <span class="pill pill-neutral">${c.ects} ECTS</span>
+                        </div>
+                      </div>
+                      <div style="font-weight:500; margin-bottom:6px;">${c.name}</div>
+                      <div class="t-meta">${c.reason}</div>
+                    </div>
+                    <div style="display:flex; justify-content:space-between; padding-top:8px; border-top:1px solid var(--border);">
+                      <button class="btn btn-sm btn-danger" onclick="S.savedSemesterPlan=S.savedSemesterPlan.filter(x=>x.code!=='${c.code}'); render();">Remove</button>
+                      <button class="btn btn-sm" onclick="openCourse('${c.code}', 'normal')">Sections →</button>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          </section>
+
+          <!-- Block 2: All Eligible Courses with Filters, Search, Sort & Feedback -->
+          <section class="card">
+            <div class="card-head">
+              <div class="seg">
+                ${[['all','All (6)'],['interested','Interested'],['retake','Retakes (1)'],['mandatory','Mandatory (4)'],['elective','Electives (2)']].map(([k,l]) => `
+                  <button class="seg-btn ${S.recFilter === k ? 'active' : ''}" onclick="S.recFilter='${k}'; render();">${l}</button>
+                `).join('')}
+              </div>
+              <div style="display:flex; gap:8px; align-items:center;">
+                <input class="inp" style="width:220px;" placeholder="Search code or title..." value="${S.recSearch}" oninput="S.recSearch=this.value; render();" />
+                <select class="sel" onchange="S.recSort=this.value; render();">
+                  <option value="score">Sort: Highest Priority</option>
+                  <option value="semester">Sort: Earliest Semester</option>
+                  <option value="ects">Sort: ECTS Load</option>
+                </select>
+              </div>
+            </div>
+            <div class="tbl-wrap">
+              <table class="tbl">
+                <thead>
+                  <tr><th>Code</th><th>Course Name</th><th>Sem</th><th>ECTS</th><th>Type</th><th>Recommendation Reason</th><th style="width:170px;">Preference</th><th style="width:100px; text-align:right;">Action</th></tr>
+                </thead>
+                <tbody>
+                  ${allEligible.map(c => `
+                    <tr>
+                      <td style="font-weight:500; color:var(--accent);">${c.code}</td>
+                      <td style="font-weight:500;">${c.name}</td>
+                      <td class="t-meta">Sem ${c.sem}</td>
+                      <td>${c.ects}</td>
+                      <td>${c.retake ? `<span class="pill pill-err">Retake</span>` : c.mandatory ? `<span class="pill pill-neutral">Mandatory</span>` : `<span class="pill pill-accent">Elective</span>`}</td>
+                      <td class="t-meta">${c.reason}</td>
+                      <td>
+                        <div style="display:flex; gap:5px;">
+                          <button class="btn btn-sm ${S.feedback[c.code] === true ? 'btn-primary' : ''}" onclick="toggleFeedback('${c.code}', true, ${c.mandatory})">Interested</button>
+                          <button class="btn btn-sm ${S.feedback[c.code] === false ? 'btn-danger' : ''}" onclick="toggleFeedback('${c.code}', false, ${c.mandatory})">Skip</button>
+                        </div>
+                      </td>
+                      <td style="text-align:right;"><button class="btn btn-sm btn-primary" onclick="openCourse('${c.code}', 'normal')">Choose</button></td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      `;
+    }
+
+    /* =========================================================================
+       SCREEN 6: CURRICULUM ROADMAP (RoadmapPage.jsx — All 8 Semesters + Modal)
+       ========================================================================= */
+    function openRoadmapModal(semNo, idx) {
+      const c = CURRICULUM_SEMESTERS[semNo - 1].courses[idx];
+      const locked = c.elig === 'not_eligible';
+      openModal(`
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:12px;">
+          <div>
+            <div style="font-weight:600; color:var(--accent);">${c.code}</div>
+            <h3 class="t-section" style="margin-top:2px;">${c.name}</h3>
+          </div>
+          <button class="btn btn-sm" onclick="closeModal()">✕</button>
+        </div>
+        <div style="display:flex; gap:8px; margin-bottom:14px;">
+          <span class="pill pill-neutral">ECTS: ${c.ects}</span>
+          <span class="pill pill-neutral">Hours: ${c.teor}+${c.pr}</span>
+          ${c.grade ? `<span class="pill pill-ok">Grade: ${c.grade}</span>` : ''}
+        </div>
+        ${locked ? `
+          <div class="alert alert-err" style="margin-bottom:16px;">
+            <div>
+              <div style="font-weight:600; margin-bottom:4px;">Course is Locked (View-Only)</div>
+              <div>Complete prerequisite <strong>${(c.missing || ['CSS 215']).join(', ')}</strong> (min grade D) before registering.</div>
+            </div>
+          </div>
+        ` : c.planned ? `
+          <div class="alert alert-info" style="margin-bottom:16px;">Planned in your approved Semester Study Plan.</div>
+        ` : ''}
+        <div style="display:flex; justify-content:flex-end; gap:8px;">
+          <button class="btn" onclick="closeModal()">Close</button>
+          ${!locked && c.status !== 'passed' ? `<button class="btn btn-primary" onclick="closeModal(); ${c.isElective ? `openElective('${c.code} — ${c.name}')` : `openCourse('${c.code}','normal')`}">Plan this Course →</button>` : ''}
+        </div>
+      `);
+    }
+
+    function viewRoadmap() {
+      return `
+        <div style="display:flex; flex-direction:column; gap:20px; width:100%;">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+            <div>
+              <h1 class="t-page">Curriculum Roadmap</h1>
+              <div class="t-meta" style="margin-top:2px;">Completed: 74 ECTS · In Progress: 20 ECTS · Degree Goal: 240 ECTS</div>
+            </div>
+            <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+              <div class="seg">
+                <button class="seg-btn ${S.roadmapCurr === 'sdu' ? 'active' : ''}" onclick="S.roadmapCurr='sdu'; render();">Information Systems (SDU)</button>
+                <button class="seg-btn ${S.roadmapCurr === '2026' ? 'active' : ''}" onclick="S.roadmapCurr='2026'; render();">IS 2026 Assigned</button>
+              </div>
+              <button class="btn btn-primary" onclick="navigate('simulation')">What-If Simulator</button>
+            </div>
+          </div>
+
+          <section class="card" style="padding:14px 18px; display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap;">
+            <div style="flex:1; min-width:240px;">
+              <div style="height:8px; background:var(--bg-muted); border-radius:999px; overflow:hidden; display:flex;">
+                <div style="width:31%; background:var(--ok-dot);"></div>
+                <div style="width:9%; background:var(--warn-dot);"></div>
+                <div style="width:8%; background:var(--accent);"></div>
+              </div>
+            </div>
+            <div style="display:flex; gap:14px; flex-wrap:wrap;" class="t-meta">
+              <span><span class="dot" style="background:var(--ok-dot);"></span> Completed</span>
+              <span><span class="dot" style="background:var(--warn-dot);"></span> In Progress</span>
+              <span><span class="dot" style="background:var(--accent);"></span> Planned</span>
+              <span><span class="dot" style="background:#94A3B8;"></span> Eligible</span>
+              <span><span class="dot" style="background:var(--err-dot);"></span> Locked</span>
+            </div>
+          </section>
+
+          <!-- Full-Width 4-Column x 2-Row Grid of All 8 Semesters -->
+          <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:16px; align-items:start;">
+            ${CURRICULUM_SEMESTERS.map(sem => {
+              const isCur = sem.no === 4;
+              const ects = sem.courses.reduce((a, c) => a + c.ects, 0);
+              return `
+                <div class="card" style="padding:14px; ${isCur ? 'border-color:var(--accent); box-shadow:0 0 0 1px var(--accent);' : ''}">
+                  <div style="display:flex; justify-content:space-between; align-items:center; padding-bottom:10px; margin-bottom:10px; border-bottom:1px solid var(--border);">
+                    <div style="display:flex; align-items:center; gap:6px;">
+                      <span style="font-weight:600;">Semester ${sem.no}</span>
+                      ${isCur ? `<span class="pill pill-accent">Current</span>` : ''}
+                    </div>
+                    <span class="t-meta">${ects} ECTS</span>
+                  </div>
+                  <div style="display:flex; flex-direction:column; gap:8px;">
+                    ${sem.courses.map((c, idx) => {
+                      const locked = c.elig === 'not_eligible';
+                      const dotCol = c.status === 'passed' ? 'var(--ok-dot)' : c.status === 'taken' ? 'var(--warn-dot)' : c.status === 'failed' || locked ? 'var(--err-dot)' : c.planned ? 'var(--accent)' : '#94A3B8';
+                      const tag = c.status === 'passed' ? c.grade : c.status === 'taken' ? 'In Progress' : c.status === 'failed' ? 'Retake' : c.planned ? 'Planned' : locked ? 'Locked' : 'Eligible';
+                      return `
+                        <div onclick="openRoadmapModal(${sem.no}, ${idx})" style="padding:10px 12px; border:1px solid ${c.planned ? 'var(--accent-border)' : 'var(--border)'}; background:${c.planned ? 'var(--accent-soft)' : '#FFFFFF'}; border-radius:8px; cursor:pointer;">
+                          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:3px;">
+                            <span style="font-weight:500; color:${locked ? 'var(--text-secondary)' : 'var(--accent)'};">${c.code}</span>
+                            <span class="t-meta" style="display:inline-flex; align-items:center; gap:5px;"><span class="dot" style="background:${dotCol};"></span>${tag}</span>
+                          </div>
+                          <div style="font-size:13px; color:${locked ? 'var(--text-secondary)' : 'var(--text-primary)'};">${c.name}</div>
+                          <div class="t-meta" style="margin-top:4px;">${c.ects} ECTS</div>
+                        </div>
+                      `;
+                    }).join('')}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    /* =========================================================================
+       SCREEN 7: WHAT-IF SIMULATOR (SimulationPage.jsx)
+       ========================================================================= */
+    function viewSimulation() {
+      const ects = S.simEcts;
+      const rem = 105;
+      const sems = Math.max(2, Math.ceil(rem / ects));
+      const yr = 2027 + Math.floor(sems / 2);
+      const term = sems % 2 === 0 ? `Spring ${yr}` : `Fall ${yr}`;
+      const risk = ects > 30 ? ['High Overload Risk', 'pill-err'] : ects > 24 ? ['Moderate Risk', 'pill-warn'] : ['Low Risk · Balanced', 'pill-ok'];
+
+      return `
+        <div style="display:flex; flex-direction:column; gap:20px; width:100%;">
+          <div class="alert alert-info">
+            <div style="display:flex; align-items:center; gap:10px;">
+              <span style="background:var(--accent); color:#FFFFFF; padding:2px 8px; border-radius:5px; font-size:12px; font-weight:600;">SIMULATION</span>
+              <span>What-If mode — changes here are discarded on exit and never modify your saved study plan.</span>
+            </div>
+            <button class="btn btn-sm" onclick="navigate('roadmap')">Exit Simulation</button>
+          </div>
+
+          <section class="card" style="padding:20px; display:grid; grid-template-columns:1.3fr 1fr; gap:28px; align-items:center;">
+            <div>
+              <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
+                <span style="font-weight:500;">Target ECTS per Semester</span>
+                <span style="font-weight:600; color:var(--accent);">${ects} ECTS</span>
+              </div>
+              <input type="range" class="slider" min="10" max="40" value="${ects}" oninput="S.simEcts=Number(this.value); render();" />
+              <div style="display:flex; justify-content:space-between; margin-top:5px;" class="t-meta"><span>10 ECTS</span><span>21 Standard</span><span>40 Intensive</span></div>
+            </div>
+            <div>
+              <div class="t-label">Quick Presets</div>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                ${[[12,'Light (12)'],[15,'Reduced (15)'],[21,'Standard (21)'],[25,'Full (25)'],[30,'Intensive (30)']].map(([v,l]) => `
+                  <button class="btn btn-sm ${ects === v ? 'btn-primary' : ''}" onclick="S.simEcts=${v}; render();">${l}</button>
+                `).join('')}
+              </div>
+            </div>
+          </section>
+
+          <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:16px;">
+            <div class="card" style="padding:18px;">
+              <div class="t-meta">Projected Graduation</div>
+              <div class="t-kpi" style="margin:6px 0 4px;">${term}</div>
+              <div class="t-meta">${sems} semesters remaining</div>
+            </div>
+            <div class="card" style="padding:18px;">
+              <div class="t-meta">Academic Overload Risk</div>
+              <div style="margin:8px 0 4px;"><span class="pill ${risk[1]}">${risk[0]}</span></div>
+              <div class="t-meta">Evaluated against GPA 3.64</div>
+            </div>
+            <div class="card" style="padding:18px;">
+              <div class="t-meta">Curriculum Progress</div>
+              <div class="t-kpi" style="margin:6px 0 4px;">135 / 240 ECTS</div>
+              <div class="t-meta">105 ECTS left to allocate</div>
+            </div>
+          </div>
+
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:18px;">
+            ${[1, 2].map(idx => `
+              <section class="card">
+                <div class="card-head">
+                  <span style="font-weight:600;">Simulated Semester ${4 + idx} (${idx === 1 ? '2027 Spring' : '2027 Fall'})</span>
+                  <span class="pill pill-accent">${Math.min(ects, 23)} ECTS</span>
+                </div>
+                <table class="tbl">
+                  <tbody>
+                    ${(idx === 1
+                      ? [['MDE 191','Foreign Language 1',3,'Retake'],['CSS 215','Data Structures & Algorithms',5,'Mandatory'],['INF 318','Computer Networks',5,'Mandatory'],['CSS 320','Software Engineering',5,'Mandatory'],['CSS 220','Human-Computer Interaction',5,'Elective']]
+                      : [['CSS 305','Advanced Database Systems',5,'Mandatory'],['CSS 312','Design & Analysis of Algorithms',5,'Mandatory'],['INF 376','Information Security',5,'Mandatory'],['CSS 342','Mobile Development',5,'Elective']]
+                    ).slice(0, Math.max(2, Math.floor(ects / 5))).map(c => `
+                      <tr><td style="font-weight:500; color:var(--accent); width:100px;">${c[0]}</td><td>${c[1]}</td><td style="width:100px;"><span class="pill pill-neutral">${c[3]}</span></td><td style="width:70px; text-align:right;">${c[2]} ECTS</td></tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </section>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    /* =========================================================================
+       SCREEN 8: MESSAGES (Student & Advisor Full Dual-Mode)
+       ========================================================================= */
+    function sendStuMsg() {
+      const inp = document.getElementById('stu-inp');
+      if (!inp || !inp.value.trim()) return;
+      S.stuMsgs.push({ mine: true, text: inp.value.trim(), time: 'Just now', read: false });
+      inp.value = '';
+      render();
+    }
+
+    function viewStudentMessages() {
+      return `
+        <div style="display:flex; flex-direction:column; gap:16px; width:100%;">
+          <h1 class="t-page">Messages</h1>
+          <div class="card" style="display:grid; grid-template-columns:280px 1fr; min-height:540px; overflow:hidden;">
+            <div style="border-right:1px solid var(--border); background:var(--bg-subtle); padding:12px; display:flex; flex-direction:column; gap:6px;">
+              <button onclick="S.stuMsgTab='direct'; render();" style="padding:10px 12px; border-radius:8px; border:1px solid ${S.stuMsgTab==='direct'?'var(--accent-border)':'var(--border)'}; background:${S.stuMsgTab==='direct'?'var(--accent-soft)':'#FFFFFF'}; text-align:left; cursor:pointer;">
+                <div style="font-weight:600; color:var(--text-primary);">Dr. Dana Akhmetova</div>
+                <div class="t-meta">Direct 1-to-1 Advisor Chat · Online</div>
+              </button>
+              <button onclick="S.stuMsgTab='announcements'; render();" style="padding:10px 12px; border-radius:8px; border:1px solid ${S.stuMsgTab==='announcements'?'var(--accent-border)':'var(--border)'}; background:${S.stuMsgTab==='announcements'?'var(--accent-soft)':'#FFFFFF'}; text-align:left; cursor:pointer; display:flex; justify-content:space-between; align-items:center;">
+                <div>
+                  <div style="font-weight:600; color:var(--text-primary);">IS-24-1 Announcements</div>
+                  <div class="t-meta">Official group broadcasts</div>
+                </div>
+                <span class="pill pill-accent">1</span>
+              </button>
+            </div>
+
+            <div style="display:flex; flex-direction:column;">
+              ${S.stuMsgTab === 'direct' ? `
+                <div style="padding:12px 18px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                  <div style="display:flex; align-items:center; gap:8px;">
+                    <span style="font-weight:600;">Dr. Dana Akhmetova</span>
+                    <span class="pill pill-ok"><span class="dot" style="background:var(--ok-dot);"></span>Online</span>
+                  </div>
+                  <span class="t-meta">Office Hours: Mon, Wed 14:00–16:00 (Room F-302) · Replies within 2h</span>
+                </div>
+                <div style="flex:1; padding:18px; background:var(--bg-canvas); display:flex; flex-direction:column; gap:10px; overflow-y:auto;">
+                  ${S.stuMsgs.map(m => `
+                    <div style="display:flex; justify-content:${m.mine ? 'flex-end' : 'flex-start'};">
+                      <div style="max-width:68%; padding:10px 14px; border-radius:10px; ${m.mine ? 'background:var(--accent); color:#FFFFFF;' : 'background:#FFFFFF; border:1px solid var(--border);'}">
+                        <div>${m.text}</div>
+                        <div style="font-size:11px; opacity:0.72; text-align:right; margin-top:4px;">${m.time} ${m.mine ? (m.read ? '· Read ✓✓' : '· Sent ✓') : ''}</div>
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+                <div style="padding:12px 16px; border-top:1px solid var(--border); display:flex; gap:8px;">
+                  <input id="stu-inp" class="inp" style="flex:1;" placeholder="Write a message to Dr. Akhmetova... (Max 2000 chars)" onkeydown="if(event.key==='Enter') sendStuMsg();" />
+                  <button class="btn btn-primary" onclick="sendStuMsg()">Send</button>
+                </div>
+              ` : `
+                <div style="padding:12px 18px; border-bottom:1px solid var(--border); display:flex; align-items:center; gap:10px;">
+                  <span style="font-weight:600;">IS-24-1 — Group Announcements</span>
+                  <span class="pill pill-neutral">Announcement Channel</span>
+                </div>
+                <div style="padding:18px; display:flex; flex-direction:column; gap:12px;">
+                  ${S.advAnns.map(a => `
+                    <div class="card" style="padding:16px; border-left:3px solid var(--accent);">
+                      <div style="display:flex; justify-content:space-between; margin-bottom:6px;">
+                        <div><span class="pill pill-accent">Announcement</span> <strong style="margin-left:6px;">Dr. Dana Akhmetova</strong></div>
+                        <span class="t-meta">${a.time}</span>
+                      </div>
+                      <div style="margin:8px 0 12px;">${a.text}</div>
+                      <div style="text-align:right;"><button class="btn btn-sm" onclick="S.stuMsgTab='direct'; render();">Reply in Direct Chat →</button></div>
+                    </div>
+                  `).join('')}
+                </div>
+              `}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function viewAdvisorInbox() {
+      const students = [
+        { id: '240103191', name: 'Alikhan Serikov', grp: 'IS-24-1', gpa: '3.64', load: '20 ECTS', completed: '135 ECTS', unread: 2, last: 'Can I register for CSS 305 together with CSS 215?' },
+        { id: '240103204', name: 'Aruzhan Nurgaliyeva', grp: 'IS-24-1', gpa: '3.91', load: '21 ECTS', completed: '140 ECTS', unread: 1, last: 'Uploaded updated Semester 3 transcript.' },
+        { id: '230107088', name: 'Timur Bekzhanov', grp: 'CS-23-2', gpa: '2.45', load: '15 ECTS', completed: '95 ECTS', unread: 0, last: 'Thank you for confirming my retake plan.' }
+      ].filter(s => S.advGroupFilter === 'all' || s.grp === S.advGroupFilter);
+      const cur = students.find(s => s.id === S.advStudent) || students[0];
+
+      return `
+        <div style="display:flex; flex-direction:column; gap:16px; width:100%;">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <h1 class="t-page">Advisor Inbox</h1>
+            <button class="btn btn-sm" onclick="navigate('profile')">Configure Office Hours</button>
+          </div>
+
+          <div class="card" style="display:grid; grid-template-columns:340px 1fr; min-height:540px; overflow:hidden;">
+            <div style="border-right:1px solid var(--border); background:var(--bg-subtle); display:flex; flex-direction:column;">
+              <div style="padding:10px 12px; border-bottom:1px solid var(--border); background:#FFFFFF; display:flex; gap:6px; flex-wrap:wrap;">
+                ${['all','IS-24-1','CS-23-2'].map(g => `
+                  <button class="btn btn-sm ${S.advGroupFilter===g?'btn-primary':''}" onclick="S.advGroupFilter='${g}'; render();">${g === 'all' ? 'All Groups (3)' : g}</button>
+                `).join('')}
+              </div>
+              <div style="padding:8px 12px; border-bottom:1px solid var(--border); background:#FFFFFF;">
+                <div class="seg" style="width:100%;">
+                  <button class="seg-btn ${S.advMode==='dialogs'?'active':''}" style="flex:1;" onclick="S.advMode='dialogs'; render();">Student Dialogs</button>
+                  <button class="seg-btn ${S.advMode==='announcements'?'active':''}" style="flex:1;" onclick="S.advMode='announcements'; render();">Announcements</button>
+                </div>
+              </div>
+              <div style="padding:10px; display:flex; flex-direction:column; gap:6px; overflow-y:auto;">
+                ${students.map(s => `
+                  <div onclick="S.advStudent='${s.id}'; S.advMode='dialogs'; render();" style="padding:10px 12px; border-radius:8px; cursor:pointer; border:1px solid ${cur.id===s.id?'var(--accent-border)':'var(--border)'}; background:${cur.id===s.id?'var(--accent-soft)':'#FFFFFF'};">
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                      <span style="font-weight:600;">${s.name}</span>
+                      ${s.unread ? `<span class="pill pill-accent">${s.unread}</span>` : ''}
+                    </div>
+                    <div class="t-meta">@${s.id} · ${s.grp} · GPA ${s.gpa} · ${s.load}</div>
+                    <div class="t-meta" style="margin-top:4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${s.last}</div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+
+            <div style="display:flex; flex-direction:column;">
+              ${S.advMode === 'dialogs' ? `
+                <div style="padding:12px 18px; border-bottom:1px solid var(--border); display:flex; flex-direction:column; gap:8px;">
+                  <div style="display:flex; justify-content:space-between; align-items:center;">
+                    <div><span style="font-weight:600;">${cur.name}</span> <span class="t-meta">@${cur.id} · Group ${cur.grp}</span></div>
+                    <button class="btn btn-sm" onclick="openSnapshotModal('${cur.name}','${cur.gpa}','${cur.load}','${cur.completed}')">Academic Snapshot</button>
+                  </div>
+                  <div style="padding:6px 10px; border-radius:6px; background:var(--bg-subtle); border:1px solid var(--border); display:flex; gap:18px;" class="t-meta">
+                    <span><strong>Read-Only Snapshot</strong></span>
+                    <span>GPA: <strong>${cur.gpa}</strong></span>
+                    <span>Current Load: <strong>${cur.load}</strong></span>
+                    <span>Completed: <strong>${cur.completed}</strong></span>
+                  </div>
+                </div>
+                <div style="flex:1; padding:18px; background:var(--bg-canvas);">
+                  <div style="display:inline-block; padding:10px 14px; background:#FFFFFF; border:1px solid var(--border); border-radius:10px;">${cur.last}</div>
+                </div>
+                <div style="padding:12px 16px; border-top:1px solid var(--border); display:flex; gap:8px;">
+                  <input class="inp" style="flex:1;" placeholder="Reply to ${cur.name}..." />
+                  <button class="btn btn-primary" onclick="toast('Reply sent')">Send</button>
+                </div>
+              ` : `
+                <div style="padding:18px; display:flex; flex-direction:column; gap:16px;">
+                  <div class="card" style="padding:16px;">
+                    <div style="font-weight:600; margin-bottom:8px;">Broadcast Announcement to IS-24-1</div>
+                    <textarea id="ann-txt" class="txt" rows="3" style="width:100%;" placeholder="Write official announcement for enrolled group students..."></textarea>
+                    <div style="display:flex; justify-content:flex-end; margin-top:8px;">
+                      <button class="btn btn-primary" onclick="const v=document.getElementById('ann-txt').value.trim(); if(v){S.advAnns.unshift({id:Date.now(),group:'IS-24-1',text:v,time:'Just now',delivered:24,read:0}); render(); toast('Broadcast published');}">Send Announcement</button>
+                    </div>
+                  </div>
+                  ${S.advAnns.map(a => `
+                    <div class="card" style="padding:14px 16px; border-left:3px solid var(--accent);">
+                      <div style="display:flex; justify-content:space-between;"><span style="font-weight:600;">Group ${a.group}</span><span class="t-meta">${a.time}</span></div>
+                      <div style="margin:8px 0;">${a.text}</div>
+                      <div class="t-meta">Delivered: <strong>${a.delivered}</strong> · Read: <strong>${a.read} / ${a.delivered}</strong></div>
+                    </div>
+                  `).join('')}
+                </div>
+              `}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function openSnapshotModal(name, gpa, load, completed) {
+      openModal(`
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+          <h3 class="t-section">${name} — Academic Snapshot</h3>
+          <span class="pill pill-neutral">Read-Only</span>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:16px;">
+          <div class="card" style="padding:10px 12px;"><div class="t-meta">Cumulative GPA</div><div style="font-weight:600;">${gpa}</div></div>
+          <div class="card" style="padding:10px 12px;"><div class="t-meta">Semester Load</div><div style="font-weight:600;">${load}</div></div>
+          <div class="card" style="padding:10px 12px;"><div class="t-meta">Completed Credits</div><div style="font-weight:600;">${completed}</div></div>
+          <div class="card" style="padding:10px 12px;"><div class="t-meta">Active Term</div><div style="font-weight:600;">2026–2027 Fall</div></div>
+        </div>
+        <div style="text-align:right;"><button class="btn btn-primary" onclick="closeModal()">Close</button></div>
+      `);
+    }
+
+    function openUserRoleModal(username, nextRole) {
+      openModal(`
+        <h3 class="t-section">Change User Role</h3>
+        <p class="t-meta" style="margin:8px 0 16px;">Are you sure you want to change the role of <strong>${username}</strong> to <strong>${nextRole}</strong>?</p>
+        <div style="display:flex; justify-content:flex-end; gap:8px;">
+          <button class="btn" onclick="closeModal()">Cancel</button>
+          <button class="btn btn-primary" onclick="closeModal(); toast('Role updated to ${nextRole}')">Change Role</button>
+        </div>
+      `);
+    }
+
+    function openUserBlockModal(username, isBlocked) {
+      const action = isBlocked ? 'Unblock' : 'Block';
+      openModal(`
+        <h3 class="t-section">${action} User</h3>
+        <p class="t-meta" style="margin:8px 0 16px;">Are you sure you want to ${action.toLowerCase()} user <strong>${username}</strong>?</p>
+        <div style="display:flex; justify-content:flex-end; gap:8px;">
+          <button class="btn" onclick="closeModal()">Cancel</button>
+          <button class="btn ${isBlocked ? 'btn-primary' : 'btn-danger'}" onclick="closeModal(); toast('User ${username} updated')">${action}</button>
+        </div>
+      `);
+    }
+
+    function openCreateGroupModal() {
+      openModal(`
+        <h3 class="t-section" style="margin-bottom:14px;">Create Student Group</h3>
+        <div style="display:flex; flex-direction:column; gap:12px; margin-bottom:16px;">
+          <div><label class="t-label">Group Name</label><input class="inp" style="width:100%;" value="IS-24-2" /></div>
+          <div><label class="t-label">Study Program</label><input class="inp" style="width:100%;" value="Information Systems" /></div>
+          <div><label class="t-label">Assign Advisor (Advisor role only)</label><select class="sel" style="width:100%;"><option>Dr. Dana Akhmetova</option></select></div>
+        </div>
+        <div style="display:flex; justify-content:flex-end; gap:8px;">
+          <button class="btn" onclick="closeModal()">Cancel</button>
+          <button class="btn btn-primary" onclick="closeModal(); toast('Group IS-24-2 created')">Create Group</button>
+        </div>
+      `);
+    }
+
+    function openGroupStudentsModal(groupName) {
+      openModal(`
+        <h3 class="t-section" style="margin-bottom:12px;">Group ${groupName} — Students</h3>
+        <div style="display:flex; gap:8px; margin-bottom:12px;">
+          <input class="inp" style="flex:1;" placeholder="Enter student login (autocomplete)..." />
+          <button class="btn btn-primary" onclick="toast('Student enrolled')">+ Add Student</button>
+        </div>
+        <table class="tbl">
+          <thead><tr><th>Login</th><th>Display Name</th><th style="text-align:right;">Action</th></tr></thead>
+          <tbody>
+            <tr><td style="font-weight:500;">240103191</td><td>Alikhan Serikov</td><td style="text-align:right;"><button class="btn btn-sm btn-danger" onclick="toast('Removed')">Remove</button></td></tr>
+            <tr><td style="font-weight:500;">240103204</td><td>Aruzhan Nurgaliyeva</td><td style="text-align:right;"><button class="btn btn-sm btn-danger" onclick="toast('Removed')">Remove</button></td></tr>
+          </tbody>
+        </table>
+        <div style="text-align:right; margin-top:14px;"><button class="btn" onclick="closeModal()">Done</button></div>
+      `);
+    }
+
+    function openImportCurriculumModal() {
+      openModal(`
+        <h3 class="t-section" style="margin-bottom:12px;">Import Program Curriculum (.xlsx / .csv)</h3>
+        <div style="display:flex; flex-direction:column; gap:12px; margin-bottom:16px;">
+          <div><label class="t-label">Version Title</label><input class="inp" style="width:100%;" value="Information Systems 2026" /></div>
+          <div class="alert alert-ok">All 42 course codes mapped to catalog (240 ECTS across 8 semesters).</div>
+        </div>
+        <div style="display:flex; justify-content:flex-end; gap:8px;">
+          <button class="btn" onclick="closeModal()">Cancel</button>
+          <button class="btn" onclick="closeModal(); toast('Saved as Draft')">Save as Draft</button>
+          <button class="btn btn-primary" onclick="closeModal(); toast('Curriculum imported and published')">Save &amp; Publish</button>
+        </div>
+      `);
+    }
+
+    /* =========================================================================
+       SCREEN 9: PROFILE PAGE (Vertical Stack: My Profile above My Academic Advisor)
+       ========================================================================= */
+    function viewProfile() {
+      const isAdv = S.role === 'Advisor';
+      return `
+        <div style="display:flex; flex-direction:column; gap:20px; width:100%;">
+          <h1 class="t-page">My Profile</h1>
+          <div style="display:flex; flex-direction:column; gap:18px; width:100%;">
+            <section class="card" style="padding:22px; display:flex; gap:22px; align-items:flex-start; flex-wrap:wrap;">
+              <div style="display:flex; flex-direction:column; align-items:center; gap:8px;">
+                <div style="width:84px; height:84px; border-radius:50%; background:var(--accent); color:#FFFFFF; display:flex; align-items:center; justify-content:center; font-size:28px; font-weight:600;">${isAdv ? 'D' : 'A'}</div>
+                <button class="btn btn-sm" onclick="toast('Photo picker')">Upload photo</button>
+              </div>
+              <div style="flex:1; min-width:240px; display:flex; flex-direction:column; gap:12px;">
+                <div><label class="t-label">SDU Login</label><input class="inp" style="width:100%; background:var(--bg-subtle);" value="${isAdv ? 'd.akhmetova' : '240103191'}" disabled /></div>
+                <div><label class="t-label">Role</label><input class="inp" style="width:100%; background:var(--bg-subtle);" value="${S.role}" disabled /></div>
+                <div><label class="t-label">Display Name</label><input class="inp" style="width:100%;" value="${isAdv ? 'Dr. Dana Akhmetova' : 'Alikhan Serikov'}" /></div>
+                <div style="text-align:right;"><button class="btn btn-primary" onclick="toast('Profile updated')">Save Changes</button></div>
+              </div>
+            </section>
+
+            ${isAdv ? `
+              <section class="card" style="padding:22px; display:flex; flex-direction:column; gap:12px;">
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                  <h2 class="t-section">Advisor Office Hours &amp; Availability</h2>
+                  <span class="pill pill-ok">Visible to groups</span>
+                </div>
+                <div><label class="t-label">Office Hours</label><input class="inp" style="width:100%;" value="Mon, Wed 14:00–16:00 (Room F-302)" /></div>
+                <div><label class="t-label">Typical Answer Time</label><input class="inp" style="width:100%;" value="Usually replies within 2 hours on weekdays" /></div>
+                <div style="text-align:right;"><button class="btn btn-primary" onclick="toast('Availability saved')">Save Availability</button></div>
+              </section>
+            ` : S.role === 'Student' ? `
+              <section class="card" style="padding:22px; display:flex; flex-direction:column; gap:12px;">
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                  <h2 class="t-section">My Academic Advisor</h2>
+                  <span class="pill pill-accent">Group: IS-24-1 · Year 2</span>
+                </div>
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 14px; border:1px solid var(--border); border-radius:8px; background:var(--bg-subtle); flex-wrap:wrap;">
+                  <div>
+                    <div style="display:flex; align-items:center; gap:8px;"><span style="font-weight:600;">Dr. Dana Akhmetova</span><span class="pill pill-ok">Online</span></div>
+                    <div class="t-meta" style="margin-top:4px;">Office Hours: Mon, Wed 14:00–16:00 (Room F-302) · Usually replies within 2h</div>
+                  </div>
+                  <button class="btn btn-primary" onclick="navigate('messages')">Message Advisor →</button>
+                </div>
+              </section>
+            ` : ''}
+          </div>
+        </div>
+      `;
+    }
+
+    /* =========================================================================
+       SCREEN 10: ALL 9 ADMINISTRATOR TABS (Complete Decomposed Admin Console)
+       ========================================================================= */
+    function viewAdmin() {
+      /* TAB 1: USERS */
+      if (S.view === 'adm-users') {
+        return `
+          <div style="display:flex; flex-direction:column; gap:18px; width:100%;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+              <h1 class="t-page">Users Management</h1>
+              <input class="inp" style="width:300px;" placeholder="Search username or display name..." />
+            </div>
+            <section class="card">
+              <div class="tbl-wrap">
+                <table class="tbl">
+                  <thead><tr><th>Username</th><th>Display Name</th><th>Registration Date</th><th>Role</th><th>Status</th><th style="text-align:right;">Actions</th></tr></thead>
+                  <tbody>
+                    ${[
+                      { u: '240103191', n: 'Alikhan Serikov', d: 'Sep 01, 2024', r: 'Student', b: false },
+                      { u: 'd.akhmetova', n: 'Dr. Dana Akhmetova', d: 'Aug 15, 2023', r: 'Advisor', b: false },
+                      { u: 'admin', n: 'System Registrar', d: 'Aug 01, 2023', r: 'Administrator', b: false },
+                      { u: '220103099', n: 'Suspended Account', d: 'Sep 02, 2022', r: 'Student', b: true }
+                    ].map(u => `
+                      <tr>
+                        <td style="font-weight:500; color:var(--accent);">${u.u}</td>
+                        <td>${u.n}</td>
+                        <td class="t-meta">${u.d}</td>
+                        <td>
+                          <select class="sel" style="height:28px; font-size:12.5px;" onchange="openUserRoleModal('${u.u}', this.value)">
+                            <option ${u.r==='Student'?'selected':''}>Student</option>
+                            <option ${u.r==='Advisor'?'selected':''}>Advisor</option>
+                            <option ${u.r==='Administrator'?'selected':''}>Administrator</option>
+                          </select>
+                        </td>
+                        <td>${u.b ? `<span class="pill pill-err">Blocked</span>` : `<span class="pill pill-ok">Active</span>`}</td>
+                        <td style="text-align:right;">
+                          <button class="btn btn-sm ${u.b ? '' : 'btn-danger'}" onclick="openUserBlockModal('${u.u}', ${u.b})">${u.b ? 'Unblock' : 'Block'}</button>
+                        </td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+        `;
+      }
+
+      /* TAB 2: GROUPS */
+      if (S.view === 'adm-groups') {
+        return `
+          <div style="display:flex; flex-direction:column; gap:18px; width:100%;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+              <h1 class="t-page">Student Groups &amp; Advisors</h1>
+              <div style="display:flex; gap:8px;">
+                <input class="inp" style="width:260px;" placeholder="Search groups or advisors..." />
+                <button class="btn btn-primary" onclick="openCreateGroupModal()">+ Create Group</button>
+              </div>
+            </div>
+            <section class="card">
+              <table class="tbl">
+                <thead><tr><th>Group Name</th><th>Program</th><th>Study Year</th><th>Enrolled Students</th><th>Assigned Academic Advisor</th><th style="text-align:right;">Actions</th></tr></thead>
+                <tbody>
+                  <tr>
+                    <td style="font-weight:600; color:var(--accent);">IS-24-1</td><td>Information Systems</td><td>Year 2</td>
+                    <td>24 students <button class="btn btn-sm" style="margin-left:6px;" onclick="openGroupStudentsModal('IS-24-1')">Manage</button></td>
+                    <td><select class="sel" style="height:28px;"><option>Dr. Dana Akhmetova</option></select> <span class="pill pill-ok">Assigned</span></td>
+                    <td style="text-align:right;"><button class="btn btn-sm btn-danger" onclick="toast('Confirm delete modal')">Delete</button></td>
+                  </tr>
+                  <tr>
+                    <td style="font-weight:600; color:var(--accent);">CS-23-2</td><td>Computer Science</td><td>Year 3</td>
+                    <td>28 students <button class="btn btn-sm" style="margin-left:6px;" onclick="openGroupStudentsModal('CS-23-2')">Manage</button></td>
+                    <td><select class="sel" style="height:28px;"><option>Dr. Dana Akhmetova</option></select> <span class="pill pill-ok">Assigned</span></td>
+                    <td style="text-align:right;"><button class="btn btn-sm btn-danger" onclick="toast('Confirm delete modal')">Delete</button></td>
+                  </tr>
+                </tbody>
+              </table>
+            </section>
+          </div>
+        `;
+      }
+
+      /* TAB 3: CURRICULUMS */
+      if (S.view === 'adm-curriculums') {
+        return `
+          <div style="display:flex; flex-direction:column; gap:18px; width:100%;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+              <h1 class="t-page">Program Curriculums</h1>
+              <div style="display:flex; gap:8px;">
+                <input class="inp" style="width:260px;" placeholder="Search program or year..." />
+                <button class="btn btn-primary" onclick="openImportCurriculumModal()">+ Import Curriculum</button>
+              </div>
+            </div>
+            <section class="card">
+              <table class="tbl">
+                <thead><tr><th>Program</th><th>Version Title</th><th>Year</th><th>Courses</th><th>Assigned Students</th><th>Status</th><th style="text-align:right;">Actions</th></tr></thead>
+                <tbody>
+                  <tr>
+                    <td style="font-weight:500;">Information Systems</td><td style="color:var(--accent); font-weight:500;">IS 2024 Cohort</td><td>2024</td><td>42 courses (8 sems)</td>
+                    <td>52 students <button class="btn btn-sm" style="margin-left:6px;" onclick="openGroupStudentsModal('IS 2024 Cohort')">+ Assign</button></td>
+                    <td><span class="pill pill-ok">Published</span></td>
+                    <td style="text-align:right;"><button class="btn btn-sm" onclick="toast('Curriculum preview')">View</button> <button class="btn btn-sm" onclick="toast('Unpublished')">Unpublish</button> <button class="btn btn-sm btn-danger" onclick="toast('Deleted')">Delete</button></td>
+                  </tr>
+                </tbody>
+              </table>
+            </section>
+          </div>
+        `;
+      }
+
+      /* TAB 4: COURSES & PREREQUISITES DAG */
+      if (S.view === 'adm-courses') {
+        return `
+          <div style="display:flex; flex-direction:column; gap:18px; width:100%;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+              <h1 class="t-page">Courses &amp; Prerequisites</h1>
+              <div class="seg">
+                <button class="seg-btn ${S.adminCourseSub==='catalog'?'active':''}" onclick="S.adminCourseSub='catalog'; render();">Course Catalog (48)</button>
+                <button class="seg-btn ${S.adminCourseSub==='prerequisites'?'active':''}" onclick="S.adminCourseSub='prerequisites'; render();">Prerequisites &amp; DAG (18)</button>
+              </div>
+            </div>
+
+            ${S.adminCourseSub === 'catalog' ? `
+              <section class="card" style="padding:18px;">
+                <div style="font-weight:600; margin-bottom:12px;">Add New Course to Catalog</div>
+                <div style="display:grid; grid-template-columns:140px 1fr 100px 1.4fr auto; gap:10px; align-items:end;">
+                  <div><label class="t-label">Code</label><input class="inp" style="width:100%;" placeholder="CS 205" /></div>
+                  <div><label class="t-label">Title</label><input class="inp" style="width:100%;" placeholder="Systems Programming" /></div>
+                  <div><label class="t-label">ECTS</label><input type="number" class="inp" style="width:100%;" value="5" /></div>
+                  <div><label class="t-label">Description</label><input class="inp" style="width:100%;" placeholder="Topics & learning outcomes..." /></div>
+                  <button class="btn btn-primary" onclick="toast('Course added to catalog')">Add Course</button>
+                </div>
+              </section>
+              <section class="card">
+                <table class="tbl">
+                  <thead><tr><th>Code</th><th>Course Title</th><th>ECTS</th><th>Description</th><th style="text-align:right;">Actions</th></tr></thead>
+                  <tbody>
+                    <tr><td style="font-weight:500; color:var(--accent);">CSS 105</td><td>Fundamentals of Programming</td><td>5 ECTS</td><td class="t-meta">Algorithms, control structures, functions</td><td style="text-align:right;"><button class="btn btn-sm">Edit</button> <button class="btn btn-sm" onclick="S.adminCourseSub='prerequisites'; render();">Prereqs →</button></td></tr>
+                    <tr><td style="font-weight:500; color:var(--accent);">CSS 215</td><td>Data Structures &amp; Algorithms</td><td>5 ECTS</td><td class="t-meta">Trees, graphs, hashing, sorting complexity</td><td style="text-align:right;"><button class="btn btn-sm">Edit</button> <button class="btn btn-sm" onclick="S.adminCourseSub='prerequisites'; render();">Prereqs →</button></td></tr>
+                  </tbody>
+                </table>
+              </section>
+            ` : `
+              <section class="card" style="padding:18px;">
+                <div style="display:grid; grid-template-columns:1fr 1fr 120px 190px auto; gap:10px; align-items:end;">
+                  <div><label class="t-label">Target Course</label><select class="sel" style="width:100%;"><option>CSS 305 — Advanced Databases</option></select></div>
+                  <div><label class="t-label">Required Course</label><select class="sel" style="width:100%;"><option>CSS 215 — Data Structures</option></select></div>
+                  <div><label class="t-label">Min Grade</label><select class="sel" style="width:100%;"><option>D</option><option>C</option></select></div>
+                  <div><label class="t-label">Type</label><select class="sel" style="width:100%;"><option>Prerequisite</option><option>Corequisite</option></select></div>
+                  <button class="btn btn-primary" onclick="toast('Saved prerequisite rule (DFS cycle check passed)')">Save Link</button>
+                </div>
+              </section>
+              <section class="card" style="padding:18px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+                  <span style="font-weight:600;">Interactive Topological Dependency Graph (Acyclic DAG Valid ✓)</span>
+                  <span class="t-meta">Click any course node to highlight chain</span>
+                </div>
+                <svg viewBox="0 0 840 140" style="width:100%; height:auto; display:block;">
+                  <defs><marker id="dag-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 1 L 10 5 L 0 9 z" fill="#0F4C81"/></marker></defs>
+                  <path d="M 180 70 L 290 70" stroke="#0F4C81" stroke-width="2" marker-end="url(#dag-a)" />
+                  <path d="M 460 70 L 570 70" stroke="#0F4C81" stroke-width="2" marker-end="url(#dag-a)" />
+                  ${[[16,'CSS 105','Fundamentals of Prog.','Level 0'],[294,'CSS 108','OOP Technologies','Level 1 · min D'],[574,'CSS 215','Data Structures','Level 2 · min C']].map(n => `
+                    <g transform="translate(${n[0]},40)" onclick="S.dagFocus='${n[1]}'; render();" style="cursor:pointer;">
+                      <rect width="164" height="58" rx="8" fill="${S.dagFocus===n[1]?'#EFF5FB':'#FFFFFF'}" stroke="${S.dagFocus===n[1]?'#0F4C81':'#CBD5E1'}" stroke-width="1.6" />
+                      <rect width="4" height="58" rx="2" fill="#0F4C81" />
+                      <text x="14" y="23" font-size="13" font-weight="600" fill="#111827">${n[1]}</text>
+                      <text x="14" y="42" font-size="11.5" fill="#64748B">${n[2]}</text>
+                    </g>
+                  `).join('')}
+                </svg>
+              </section>
+            `}
+          </div>
+        `;
+      }
+
+      /* TAB 5: RECOMMENDATION ENGINE */
+      if (S.view === 'adm-rec') {
+        return `
+          <div style="display:flex; flex-direction:column; gap:18px; width:100%;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <h1 class="t-page">Recommendation Engine Policy</h1>
+              <div style="display:flex; gap:8px;"><span class="pill pill-ok">Active Policy v4</span><button class="btn btn-sm btn-danger">Reset to Defaults</button></div>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1.2fr; gap:18px; align-items:start;">
+              <section class="card" style="padding:18px; display:flex; flex-direction:column; gap:14px;">
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+                  <div><label class="t-label">Min ECTS Limit (20–40)</label><input type="number" class="inp" style="width:100%;" value="20" /></div>
+                  <div><label class="t-label">Max ECTS Limit (20–40)</label><input type="number" class="inp" style="width:100%;" value="21" /></div>
+                </div>
+                <div><label class="t-label">Retake Priority Multiplier (2.0x)</label><input type="range" class="slider" min="1" max="4" step="0.1" value="2.0" /></div>
+                <div><label class="t-label">Student Interest Weight (1.5x)</label><input type="range" class="slider" min="0.5" max="3" step="0.1" value="1.5" /></div>
+                <div><label class="t-label">GPA Scaling Weight (1.0x)</label><input type="range" class="slider" min="0.5" max="2.5" step="0.1" value="1.0" /></div>
+                <button class="btn btn-primary" onclick="toast('Published policy v5')">Save &amp; Publish Policy (v5)</button>
+              </section>
+              <section class="card">
+                <div class="card-head"><h2 class="t-card-title">Policy Version History</h2></div>
+                <table class="tbl">
+                  <thead><tr><th>Ver</th><th>Limits</th><th>Weights (R / I / G)</th><th>Author</th><th>Date</th></tr></thead>
+                  <tbody>
+                    <tr><td><span class="pill pill-ok">v4 ●</span></td><td>20–21 ECTS</td><td class="t-meta">2.0x / 1.5x / 1.0x</td><td>admin</td><td class="t-meta">Dec 01, 2026</td></tr>
+                    <tr><td class="t-meta">v3</td><td>20–25 ECTS</td><td class="t-meta">1.8x / 1.2x / 1.0x</td><td>admin</td><td class="t-meta">Nov 18, 2026</td></tr>
+                  </tbody>
+                </table>
+              </section>
+            </div>
+          </div>
+        `;
+      }
+
+      /* TAB 6: AI GUARDRAILS */
+      if (S.view === 'adm-guardrails') {
+        return `
+          <div style="display:flex; flex-direction:column; gap:18px; width:100%;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <h1 class="t-page">AI Guardrails &amp; Safety Policies</h1>
+              <button class="btn btn-primary" onclick="toast('Guardrails published live')">Publish Guardrails (v3)</button>
+            </div>
+            <section class="card" style="padding:18px; display:grid; grid-template-columns:repeat(4, 1fr); gap:12px;">
+              ${['Politics & Elections','Medical Advice','Legal Counsel','Personal / Lifestyle'].map(cat => `
+                <label style="padding:12px; border:1px solid var(--accent-border); background:var(--accent-soft); border-radius:8px; display:flex; align-items:center; gap:8px; cursor:pointer;"><input type="checkbox" checked /> <span style="font-weight:500;">${cat}</span></label>
+              `).join('')}
+            </section>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:18px;">
+              <section class="card" style="padding:18px; display:flex; flex-direction:column; gap:12px;">
+                <h2 class="t-card-title">Official Deadlines &amp; Disclaimer</h2>
+                <div><label class="t-label">Mandatory Deanery Disclaimer</label><input class="inp" style="width:100%;" value="Please verify final dates with the SDU Registrar Office." /></div>
+                <div><label class="t-label">Add / Drop Deadline</label><textarea class="txt" rows="2" style="width:100%;">Sep 18, 2026 at 18:00 Astana Time</textarea></div>
+              </section>
+              <section class="card" style="padding:18px; display:flex; flex-direction:column; gap:12px;">
+                <h2 class="t-card-title">Refusal Templates (EN / RU)</h2>
+                <div><label class="t-label">English Refusal</label><textarea class="txt" rows="2" style="width:100%;">I can only assist with SDU academic advising, courses, and study planning.</textarea></div>
+                <div><label class="t-label">Sensitive PII Redaction</label><span class="pill pill-ok">Enabled — Passwords, cards &amp; tokens masked</span></div>
+              </section>
+            </div>
+          </div>
+        `;
+      }
+
+      /* TAB 7: ASSISTANT LOGS */
+      if (S.view === 'adm-logs') {
+        return `
+          <div style="display:flex; flex-direction:column; gap:18px; width:100%;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <h1 class="t-page">Assistant Logs &amp; ML Review Queue</h1>
+              <div style="display:flex; gap:8px;"><span class="pill pill-accent">Anonymized View</span><button class="btn btn-sm btn-danger">Run 365d Cleanup</button></div>
+            </div>
+            <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:16px;">
+              <div class="card" style="padding:16px;"><div class="t-meta">Conversations / Day</div><div class="t-kpi" style="margin-top:4px;">46</div></div>
+              <div class="card" style="padding:16px;"><div class="t-meta">Refusal Rate</div><div class="t-kpi" style="margin-top:4px;">4.2%</div></div>
+              <div class="card" style="padding:16px;"><div class="t-meta">Flagged Answers</div><div class="t-kpi" style="margin-top:4px;">2</div></div>
+              <div class="card" style="padding:16px;"><div class="t-meta">Retention Policy</div><div class="t-kpi" style="margin-top:4px;">365d</div></div>
+            </div>
+            <section class="card" style="padding:18px; display:flex; flex-direction:column; gap:10px;">
+              <div style="display:flex; justify-content:space-between;"><div><strong>Student #A84F19</strong> <span class="pill pill-neutral">Group: IS-24-1</span></div><span class="t-meta">Dec 01, 2026, 19:40</span></div>
+              <div><strong>Prompt:</strong> Can I take CSS 305 without CSS 215?</div>
+              <div style="padding:10px 12px; background:var(--bg-subtle); border:1px solid var(--border); border-radius:7px;"><strong>Answer:</strong> No, CSS 305 requires CSS 215 with a minimum grade of D.</div>
+              <div style="display:flex; gap:8px;">
+                <input class="inp" style="flex:1;" placeholder="Comment for ML review team..." />
+                <button class="btn btn-sm btn-danger" onclick="toast('Flagged as Wrong in ML Queue')">Flag as Wrong</button>
+                <button class="btn btn-sm btn-primary" onclick="toast('Marked Helpful')">Helpful</button>
+              </div>
+            </section>
+          </div>
+        `;
+      }
+
+      /* TAB 8: PLATFORM ANALYTICS */
+      if (S.view === 'adm-analytics') {
+        return `
+          <div style="display:flex; flex-direction:column; gap:18px; width:100%;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+              <h1 class="t-page">Platform Analytics</h1>
+              <div style="display:flex; gap:8px;">
+                <select class="sel"><option>Last 14 Days</option><option>Last 30 Days</option><option>Current Semester</option></select>
+                <select class="sel"><option>All Programs</option><option>Information Systems</option></select>
+                <select class="sel"><option>All Groups</option><option>IS-24-1</option></select>
+              </div>
+            </div>
+            <div style="display:grid; grid-template-columns:repeat(6, 1fr); gap:14px;">
+              ${[['DAU / MAU','142 / 610'],['Registrations','38'],['Retention','78%'],['Study Plans','384'],['AI Chats','912'],['Advisor Msgs','420']].map(k => `
+                <div class="card" style="padding:14px;"><div class="t-meta">${k[0]}</div><div class="t-kpi" style="margin-top:4px; font-size:21px;">${k[1]}</div></div>
+              `).join('')}
+            </div>
+            <div style="display:grid; grid-template-columns:1.35fr 1fr; gap:18px;">
+              <section class="card" style="padding:18px;">
+                <div style="font-weight:600; margin-bottom:12px;">Unique Daily Active Users (14-Day Trend)</div>
+                <svg viewBox="0 0 560 160" style="width:100%; height:auto; display:block;">
+                  ${[90,104,98,118,125,84,76,122,130,128,136,140,134,142].map((v, i) => {
+                    const h = Math.round((v / 150) * 120);
+                    return `<rect x="${20 + i * 38}" y="${135 - h}" width="22" height="${h}" rx="3" fill="#0F4C81" />`;
+                  }).join('')}
+                  <line x1="12" y1="135" x2="550" y2="135" stroke="#CBD5E1" />
+                </svg>
+              </section>
+              <section class="card">
+                <div class="card-head"><h2 class="t-card-title">Top Popular Courses</h2></div>
+                <table class="tbl">
+                  <thead><tr><th>#</th><th>Course</th><th>Students</th></tr></thead>
+                  <tbody>
+                    <tr><td>1</td><td><strong>CSS 215</strong> Data Structures</td><td style="font-weight:600;">164</td></tr>
+                    <tr><td>2</td><td><strong>INF 318</strong> Computer Networks</td><td style="font-weight:600;">139</td></tr>
+                    <tr><td>3</td><td><strong>CSS 320</strong> Software Engineering</td><td style="font-weight:600;">121</td></tr>
+                  </tbody>
+                </table>
+              </section>
+            </div>
+          </div>
+        `;
+      }
+
+      /* TAB 9: REPORTS & AUDIT */
+      return `
+        <div style="display:flex; flex-direction:column; gap:18px; width:100%;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+            <h1 class="t-page">Deanery Reports, Security Audit &amp; System Health</h1>
+            <div style="display:flex; gap:8px;">
+              <select class="sel"><option>Group IS-24-1 — Information Systems</option><option>Group CS-23-2 — Computer Science</option></select>
+              <button class="btn" onclick="toast('Exported CSV report + logged in Audit Trail')">Export CSV</button>
+              <button class="btn btn-primary" onclick="toast('Exported official SDU PDF 1.4 report')">Export PDF</button>
+            </div>
+          </div>
+
+          <section class="card">
+            <div class="card-head"><h2 class="t-card-title">Group Progress Report Preview — IS-24-1</h2><span class="pill pill-neutral">Private Chats Excluded</span></div>
+            <table class="tbl">
+              <thead><tr><th>#</th><th>Username</th><th>Full Name</th><th>Program &amp; Year</th><th>GPA</th><th>Completed ECTS</th><th>Semester Load</th></tr></thead>
+              <tbody>
+                <tr><td>1</td><td style="font-weight:500; color:var(--accent);">240103191</td><td>Alikhan Serikov</td><td>Information Systems · Y2</td><td style="font-weight:600;">3.64</td><td>135 ECTS</td><td>20 ECTS</td></tr>
+                <tr><td>2</td><td style="font-weight:500; color:var(--accent);">240103204</td><td>Aruzhan Nurgaliyeva</td><td>Information Systems · Y2</td><td style="font-weight:600;">3.91</td><td>140 ECTS</td><td>21 ECTS</td></tr>
+              </tbody>
+            </table>
+          </section>
+
+          <section class="card">
+            <div class="card-head"><h2 class="t-card-title">Administrative &amp; Security Audit Trail</h2><span class="pill pill-err">403 Denied: 1</span></div>
+            <table class="tbl">
+              <thead><tr><th>Timestamp</th><th>Actor</th><th>Action</th><th>Target</th><th>Status</th><th>IP</th></tr></thead>
+              <tbody>
+                <tr><td class="t-meta">Dec 01, 22:10</td><td>admin</td><td><span class="pill pill-accent">REPORT_EXPORT_PDF</span></td><td>IS-24-1</td><td><span class="pill pill-ok">SUCCESS</span></td><td class="t-meta">10.10.4.12</td></tr>
+                <tr><td class="t-meta">Dec 01, 21:44</td><td>240103999</td><td><span class="pill pill-err">UNAUTHORIZED_CHAT_ACCESS</span></td><td>advisor_chat</td><td><span class="pill pill-err">DENIED</span></td><td class="t-meta">192.168.1.50</td></tr>
+              </tbody>
+            </table>
+          </section>
+
+          <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:16px;">
+            <div class="card" style="padding:14px;"><div class="t-meta">Platform &amp; DB Health</div><div style="font-weight:600; margin-top:4px;"><span class="pill pill-ok">HEALTHY</span> v1.7.0 (11 ms)</div></div>
+            <div class="card" style="padding:14px;"><div class="t-meta">Auth Brute-Force Limit</div><div style="font-weight:600; margin-top:4px;">10 req / min per IP</div></div>
+            <div class="card" style="padding:14px;"><div class="t-meta">OWASP Security</div><div style="font-weight:600; margin-top:4px;">CSP · X-Frame DENY · HSTS</div></div>
+            <div class="card" style="padding:14px;"><div class="t-meta">Data Retention</div><div style="font-weight:600; margin-top:4px;">365-Day Auto Cleanup</div></div>
+          </div>
+        </div>
+      `;
+    }
+
+    /* =========================================================================
+       SCREEN 11: LOGIN & 2FA
+       ========================================================================= */
+    function viewLogin() {
+      return `
+        <div class="card" style="width:100%; max-width:380px; padding:30px;">
+          <div style="display:flex; align-items:center; gap:9px; margin-bottom:20px;">
+            <div style="width:28px; height:28px; border-radius:6px; background:#0C2338; color:#FFFFFF; display:flex; align-items:center; justify-content:center; font-weight:600;">A</div>
+            <span style="font-size:15px; font-weight:600;">SDU · AiAdvisor</span>
+          </div>
+          ${!S.twoFa ? `
+            <h1 class="t-page" style="margin-bottom:4px;">Student Information System</h1>
+            <div class="t-meta" style="margin-bottom:18px;">Log in with your my.sdu.edu.kz credentials</div>
+            <div style="display:flex; flex-direction:column; gap:12px;">
+              <div><label class="t-label">Username</label><input class="inp" style="width:100%;" value="240103191" /></div>
+              <div><label class="t-label">Password</label><input type="password" class="inp" style="width:100%;" value="••••••••••" /></div>
+              <button class="btn btn-primary" style="width:100%; margin-top:4px;" onclick="S.twoFa=true; render();">Log in (Preview 2FA →)</button>
+            </div>
+            <div class="t-meta" style="text-align:center; margin-top:14px;">Password is sent directly to SDU and is never stored.</div>
+          ` : `
+            <h1 class="t-page" style="margin-bottom:4px;">Two-Factor Authentication</h1>
+            <div class="t-meta" style="margin-bottom:16px;">Enter the 6-digit code sent to your SDU email</div>
+            <input class="inp" style="width:100%; height:42px; text-align:center; font-size:20px; letter-spacing:8px; margin-bottom:14px;" value="482910" maxlength="6" />
+            <div style="display:flex; gap:8px;">
+              <button class="btn" style="flex:1;" onclick="S.twoFa=false; render();">← Back</button>
+              <button class="btn btn-primary" style="flex:2;" onclick="S.twoFa=false; switchRole('Student');">Confirm</button>
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    function render() {
+      const sb = document.getElementById('sidebar');
+      const ws = document.getElementById('workspace');
+      const auth = document.getElementById('auth-screen');
+      const chatBtn = document.getElementById('chat-btn');
+
+      if (S.role === 'Login') {
+        sb.style.display = 'none';
+        ws.style.display = 'none';
+        chatBtn.style.display = 'none';
+        document.getElementById('chat-box').style.display = 'none';
+        auth.style.display = 'flex';
+        auth.innerHTML = viewLogin();
+        return;
+      }
+
+      sb.style.display = 'flex';
+      ws.style.display = 'block';
+      auth.style.display = 'none';
+      chatBtn.style.display = 'flex';
+
+      renderSidebar();
+
+      if (S.view === 'courses') ws.innerHTML = viewHome();
+      else if (S.view === 'course-page') ws.innerHTML = viewCoursePage();
+      else if (S.view === 'electives-page') ws.innerHTML = viewElectivesPage();
+      else if (S.view === 'progress') ws.innerHTML = viewProgress();
+      else if (S.view === 'recommendations') ws.innerHTML = viewRecommendations();
+      else if (S.view === 'roadmap') ws.innerHTML = viewRoadmap();
+      else if (S.view === 'simulation') ws.innerHTML = viewSimulation();
+      else if (S.view === 'messages') ws.innerHTML = viewStudentMessages();
+      else if (S.view === 'adv-inbox') ws.innerHTML = viewAdvisorInbox();
+      else if (S.view === 'profile') ws.innerHTML = viewProfile();
+      else ws.innerHTML = viewAdmin();
+    }
+
+    render();
+  </script>
+</body>
+</html>
