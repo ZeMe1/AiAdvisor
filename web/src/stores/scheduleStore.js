@@ -132,14 +132,18 @@ export const useScheduleStore = create((set, get) => ({
         console.warn('[scheduleStore] Using locally cached curriculum due to network/API error:', err.message);
         return get().curriculum;
       }
-      useAuthStore.getState().handleAuthError(err);
+      // Do not trigger handleAuthError on upstream SDU sessionExpired errors
+      if (!err?.sessionExpired && err?.status === 401) {
+        useAuthStore.getState().handleAuthError(err);
+      }
       throw err;
     }
   },
 
-  loadCourse: async (code, mufSqId) => {
+  loadCourse: async (code, mufSqId, forceRefresh = false) => {
     const cacheKey = `${code.toUpperCase()}:${mufSqId || 'norm'}`;
-    const cachedData = get().coursesCache[cacheKey];
+    const rawCached = get().coursesCache[cacheKey];
+    const cachedData = rawCached && !rawCached.sectionsUnavailable ? rawCached : null;
 
     const currentPlan = usePlanStore.getState().plan;
 
@@ -163,17 +167,22 @@ export const useScheduleStore = create((set, get) => ({
     };
 
     // 1. Local-First: если курс уже есть в локальном кэше — отдаём МГНОВЕННО без сетевых запросов!
-    if (cachedData) {
+    if (!forceRefresh && cachedData) {
       return applyCourseData(cachedData);
     }
 
-    // 2. Иначе запрашиваем с сервера и кэшируем локально
+    // 2. Иначе запрашиваем с сервера и кэшируем локально (кроме временного fallback-ответа sectionsUnavailable)
     set({ loadingCourse: true, courseError: null });
     try {
-      const data = await api.sections(code, mufSqId);
-      const nextCache = { ...get().coursesCache, [cacheKey]: data };
-      persistCoursesCache(nextCache);
-      set({ coursesCache: nextCache });
+      const data = forceRefresh
+        ? await api.sections(code, mufSqId, true)
+        : await api.sections(code, mufSqId);
+
+      if (!data?.sectionsUnavailable) {
+        const nextCache = { ...get().coursesCache, [cacheKey]: data };
+        persistCoursesCache(nextCache);
+        set({ coursesCache: nextCache });
+      }
 
       return applyCourseData(data);
     } catch (err) {
@@ -182,9 +191,16 @@ export const useScheduleStore = create((set, get) => ({
         console.warn(`[scheduleStore] Returning cached sections for ${code} after error:`, err.message);
         return applyCourseData(cachedData);
       }
-      set({ loadingCourse: false, courseError: err.message });
+      const rawMsg = String(err?.message || '');
+      const cleanMessage =
+        err?.sessionExpired || /Сессия портала истекла|not authenticated/i.test(rawMsg)
+          ? 'Live SDU portal sections are temporarily unavailable. Please click Retry in a moment.'
+          : rawMsg || 'Course sections are temporarily unavailable.';
+      const cleanErr = new Error(cleanMessage);
+      cleanErr.status = err?.status;
+      set({ loadingCourse: false, courseError: cleanMessage });
       // Не вызываем handleAuthError, чтобы ошибка загрузки секций курса не разлогинивала пользователя
-      throw err;
+      throw cleanErr;
     }
   },
 

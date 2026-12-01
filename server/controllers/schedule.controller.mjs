@@ -109,8 +109,10 @@ export class ScheduleController {
   }
 
   async getSections(req, res) {
-    const { code, mufSqId } = req.query;
-    const data = await scheduleService.getSections(req.client, code, mufSqId);
+    const { code, mufSqId, refresh } = req.query;
+    const data = await scheduleService.getSections(req.client, code, mufSqId, {
+      forceRefresh: refresh === '1',
+    });
     const username = req.client?.localUsername || req.session?.username;
     if (username && code) {
       analyticsRepository.recordEventSafe({

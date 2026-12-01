@@ -1,10 +1,114 @@
+import { SduClient } from '../../src/sdu/client.js';
 import { cacheRepository } from '../repositories/cache.repository.mjs';
+import { courseCatalogRepository } from '../repositories/course-catalog.repository.mjs';
 import { HttpError } from '../errors/http-error.mjs';
 import { demo } from '../demo-data.mjs';
 
 const DEMO = process.env.DEMO === '1';
 
+let sharedServiceClient = null;
+
+function getServiceSduClient() {
+  const user = process.env.SDU_SERVICE_USER;
+  const pass = process.env.SDU_SERVICE_PASS;
+  if (!user || !pass) return null;
+
+  if (!sharedServiceClient) {
+    const sc = new SduClient();
+    sc.recoverSession = async (target) => {
+      const fresh = new SduClient();
+      const prevUname = target.jar.get('uname');
+      if (prevUname) fresh.jar.set('uname', prevUname);
+      const r = await fresh.login(user, pass);
+      if (!r.ok || r.needs2fa) return false;
+      target.jar.clear();
+      for (const [k, v] of fresh.jar.entries()) target.jar.set(k, v);
+      target.status = 'authed';
+      return true;
+    };
+    sharedServiceClient = sc;
+  }
+  return sharedServiceClient;
+}
+
+function isUpstreamPortalFailure(err) {
+  if (!err) return false;
+  if (err.sessionExpired || err.sduUnavailable) return true;
+  return /SDU ajx|HTTP 5\d\d|fetch failed|Unable to reach SDU portal/i.test(String(err.message || ''));
+}
+
+function formatFallbackHours(foundCourse) {
+  if (!foundCourse?.hours) return '—';
+  const teor = foundCourse.hours.teor ?? '0';
+  const pract = foundCourse.hours.practice ?? '0';
+  return `${teor} + ${pract}`;
+}
+
+function buildUnavailableSectionsPayload(code, { foundCourse = null, catalogCourse = null, params = null } = {}) {
+  const cleanCode = String(foundCourse?.code || catalogCourse?.code || code || '').trim().toUpperCase();
+  const cleanName =
+    foundCourse?.name ||
+    catalogCourse?.name ||
+    cleanCode;
+  const cleanEcts =
+    Number(foundCourse?.ects) ||
+    Number(catalogCourse?.ects) ||
+    5;
+  const cleanHours = formatFallbackHours(foundCourse);
+
+  return {
+    course: {
+      raw: `${cleanCode} - ${cleanName} [ ${cleanHours} ] / ${cleanEcts} ects`,
+      code: cleanCode,
+      name: cleanName,
+      hours: cleanHours,
+      ects: cleanEcts,
+    },
+    depCode: null,
+    progCode: params?.pc ?? null,
+    theory: [],
+    practice: [],
+    lab: [],
+    sectionsUnavailable: true,
+    sectionsNotice:
+      'Live section quotas from the SDU portal are temporarily unavailable. Showing catalog metadata — click Retry to reload live sections.',
+  };
+}
+
 export class ScheduleService {
+  /**
+   * Pre-warms student_data_cache, curriculum_cache, and selectable curriculum
+   * course sections right inside the login/2FA container while PHPSESSID is warm.
+   */
+  async warmSessionOnLogin(client) {
+    if (DEMO || !client?.localUsername) return;
+    const meData = await this.getMe(client, false);
+    const trackId = meData?.track?.id;
+    if (!trackId) return;
+
+    const userTrackKey = `${client.localUsername}:${trackId}`;
+    const cachedCurr = await cacheRepository.getCurriculum(userTrackKey, Infinity);
+    const curriculum = cachedCurr?.curriculum;
+    if (!curriculum?.semesters) return;
+
+    const selectableCourses = curriculum.semesters
+      .flatMap((s) => s.courses || [])
+      .filter((c) => c?.code && c?.sectionsParams && c.status !== 'passed')
+      .slice(0, 5);
+
+    for (const c of selectableCourses) {
+      const cacheKey = `${c.code.toUpperCase()}:norm`;
+      const existing = await cacheRepository.getSections(cacheKey);
+      if (existing) continue;
+      try {
+        const s = await client.getSections({ ...c.sectionsParams, dk: c.code });
+        await cacheRepository.setSections(cacheKey, s).catch(console.error);
+      } catch {
+        // Best-effort warm; never block login
+      }
+    }
+  }
+
   async getCurriculum(client) {
     if (DEMO) return demo.curriculum();
 
@@ -35,8 +139,16 @@ export class ScheduleService {
       }
     }
 
+    // 2b. Fallback по префиксу username в curriculum_cache
+    if (!trackId && username) {
+      const byPrefix = await cacheRepository.getCurriculumByUsernamePrefix(username).catch(() => null);
+      if (byPrefix?.curriculum) {
+        return byPrefix.curriculum;
+      }
+    }
+
     if (!trackId) {
-      throw HttpError.badGateway('Не найден ID трека на странице course_reg');
+      throw HttpError.badGateway('Could not resolve program track from the SDU portal');
     }
 
     const cached = await cacheRepository.getCurriculum(cacheKey(trackId));
@@ -79,6 +191,18 @@ export class ScheduleService {
         console.warn(`[getMe] Returning stale student cache for ${client.localUsername} due to SDU error:`, err.message);
         return cached;
       }
+      const byPrefix = await cacheRepository.getCurriculumByUsernamePrefix(client.localUsername).catch(() => null);
+      if (byPrefix?.curriculum) {
+        return {
+          authenticated: true,
+          term: null,
+          isApproved: false,
+          track: { id: byPrefix.trackId, name: byPrefix.curriculum?.program?.track || null },
+          progTrack: 'TRACK0',
+          approved: [],
+          schedule: [],
+        };
+      }
       throw err;
     }
 
@@ -87,6 +211,18 @@ export class ScheduleService {
       if (cached) {
         console.warn(`[getMe] SDU returned unauthenticated, returning stale student cache for ${client.localUsername}`);
         return cached;
+      }
+      const byPrefix = await cacheRepository.getCurriculumByUsernamePrefix(client.localUsername).catch(() => null);
+      if (byPrefix?.curriculum) {
+        return {
+          authenticated: true,
+          term: null,
+          isApproved: false,
+          track: { id: byPrefix.trackId, name: byPrefix.curriculum?.program?.track || null },
+          progTrack: 'TRACK0',
+          approved: [],
+          schedule: [],
+        };
       }
       throw HttpError.sessionExpired();
     }
@@ -160,57 +296,109 @@ export class ScheduleService {
     return data;
   }
 
-  async getSections(client, code, mufSqId) {
+  async #fetchSectionsViaClient(sduClient, { code, mufSqId, params, progTrack }) {
+    if (params) {
+      return sduClient.getSections({ ...params, dk: code, mufSqId });
+    }
+    return sduClient.searchCourse(code, progTrack ?? 'TRACK0');
+  }
+
+  async getSections(client, code, mufSqId, { forceRefresh = false } = {}) {
     if (DEMO) return demo.sections(code);
 
-    const cacheKey = `${code.toUpperCase()}:${mufSqId || 'norm'}`;
+    const upperCode = String(code || '').trim().toUpperCase();
+    const cacheKey = `${upperCode}:${mufSqId || 'norm'}`;
 
-    // Проверяем кэш секций
-    const cached = await cacheRepository.getSections(cacheKey);
-    if (cached) return cached;
+    // 1. Проверяем свежий кэш секций
+    if (!forceRefresh) {
+      const cached = await cacheRepository.getSections(cacheKey);
+      if (cached) return cached;
+    }
+
+    let curriculum = null;
+    let found = null;
+    let params = null;
 
     try {
-      const curriculum = await this.getCurriculum(client);
-      const found = curriculum.semesters.flatMap((s) => s.courses).find((c) => c.code.toUpperCase() === code.toUpperCase());
-      const params = found?.sectionsParams;
+      curriculum = await this.getCurriculum(client);
+      found =
+        curriculum?.semesters
+          ?.flatMap((s) => s.courses || [])
+          ?.find((c) => String(c?.code || '').trim().toUpperCase() === upperCode) || null;
+      params = found?.sectionsParams ?? null;
+    } catch {
+      // Continue with search fallback even if curriculum lookup failed
+    }
 
-      if (!params) {
-        const studentData = await cacheRepository.getStudentData(client.localUsername, Infinity);
-        const progTrack = studentData?.progTrack ?? 'TRACK0';
+    const studentData = await cacheRepository.getStudentData(client?.localUsername, Infinity).catch(() => null);
+    const progTrack = studentData?.progTrack ?? 'TRACK0';
+
+    try {
+      const liveData = await this.#fetchSectionsViaClient(client, {
+        code: upperCode,
+        mufSqId,
+        params,
+        progTrack,
+      });
+      await cacheRepository.setSections(cacheKey, liveData).catch(console.error);
+      return liveData;
+    } catch (primaryErr) {
+      // 2. Если есть сервисный аккаунт SDU (для 2FA-сессий без тихого релогина) — пробуем через него
+      const serviceClient = getServiceSduClient();
+      if (serviceClient && isUpstreamPortalFailure(primaryErr)) {
         try {
-          const searchData = await client.searchCourse(code, progTrack);
-          await cacheRepository.setSections(cacheKey, searchData).catch(console.error);
-          return searchData;
-        } catch (searchErr) {
-          const stale = await cacheRepository.getSections(cacheKey, Infinity);
-          if (stale) {
-            console.warn(`[getSections] Returning stale cached search sections for ${code}`);
-            return stale;
+          if (serviceClient.status !== 'authed') {
+            await serviceClient.recoverSession?.(serviceClient);
           }
-          if (searchErr.sessionExpired) throw searchErr;
-          throw HttpError.notFound(`Курс ${code} не найден в куррикулуме и на портале`);
+          const serviceData = await this.#fetchSectionsViaClient(serviceClient, {
+            code: upperCode,
+            mufSqId,
+            params,
+            progTrack,
+          });
+          await cacheRepository.setSections(cacheKey, serviceData).catch(console.error);
+          return serviceData;
+        } catch (svcErr) {
+          console.warn(`[getSections] Service SDU fallback failed for ${upperCode}:`, svcErr.message);
         }
       }
 
-      const sectionsData = await client.getSections({ ...params, dk: code, mufSqId });
-      await cacheRepository.setSections(cacheKey, sectionsData).catch(console.error);
-      return sectionsData;
-    } catch (err) {
+      // 3. Stale-While-Revalidate кэш секций (Infinity TTL)
       const stale = await cacheRepository.getSections(cacheKey, Infinity);
       if (stale) {
-        console.warn(`[getSections] Returning stale cached sections for ${code} due to:`, err.message);
+        console.warn(`[getSections] Returning stale cached sections for ${upperCode} due to:`, primaryErr.message);
         return stale;
       }
-      throw err;
+
+      if (mufSqId) {
+        const normStale = await cacheRepository.getSections(`${upperCode}:norm`, Infinity);
+        if (normStale) return normStale;
+      }
+
+      // 4. Никогда не показываем пользователю ошибку "Сессия портала истекла" —
+      // отдаём карточку курса из куррикулума или каталога БД с флагом sectionsUnavailable
+      if (isUpstreamPortalFailure(primaryErr)) {
+        const catalogCourse = await courseCatalogRepository.findByCode(upperCode).catch(() => null);
+        if (found || catalogCourse || /^[A-Z]{2,5}\s*\d{3}[A-Z]?$/i.test(upperCode)) {
+          console.warn(
+            `[getSections] Returning graceful catalog fallback for ${upperCode} due to upstream SDU error:`,
+            primaryErr.message
+          );
+          return buildUnavailableSectionsPayload(upperCode, {
+            foundCourse: found,
+            catalogCourse,
+            params,
+          });
+        }
+      }
+
+      throw HttpError.notFound(`Course ${upperCode} was not found in your curriculum or on the SDU portal`);
     }
   }
 
   async searchCourse(client, code) {
     if (DEMO) return demo.sections(code);
-
-    const studentData = await cacheRepository.getStudentData(client.localUsername);
-    const progTrack = studentData?.progTrack ?? 'TRACK0';
-    return client.searchCourse(code, progTrack);
+    return this.getSections(client, code, undefined);
   }
 
   async getElectives(client, payload) {

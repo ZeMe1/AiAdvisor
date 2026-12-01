@@ -23,7 +23,7 @@ export function requireAdmin(req, res, next) {
   const client = requireAuth(req);
   if (DEMO) return next ? next() : undefined;
   if (client.localRole !== 'Administrator') {
-    const err = HttpError.forbidden('Доступ запрещен. Требуются права администратора.');
+    const err = HttpError.forbidden('Access denied. Administrator privileges required.');
     if (next) return next(err);
     throw err;
   }

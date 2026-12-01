@@ -98,20 +98,26 @@ const dispatcher = proxyUrl
   : new Agent({ connect: { lookup: resilientLookup }, headersTimeout: 30_000, bodyTimeout: 30_000 });
 
 export class SduClient {
+  #recoveringPromise = null;
+
   constructor() {
     this.jar = new Map(); // cookie name -> value
     this.status = 'anonymous'; // anonymous | pending_2fa | authed
+    this.recoverSession = null; // optional async (client) => boolean hook for same-IP auto-relogin
   }
 
   #cookieHeader() {
-    return [...this.jar].map(([k, v]) => `${k}=${v}`).join('; ');
+    return [...this.jar]
+      .filter(([k]) => !String(k).startsWith('__'))
+      .map(([k, v]) => `${k}=${v}`)
+      .join('; ');
   }
 
   jarAsObject() {
-    return Object.fromEntries(this.jar);
+    return Object.fromEntries([...this.jar].filter(([k]) => !String(k).startsWith('__')));
   }
 
-  #absorb(res) {
+  async #absorb(res) {
     let changed = false;
     for (const c of res.headers.getSetCookie?.() ?? []) {
       const pair = c.split(';')[0];
@@ -127,12 +133,29 @@ export class SduClient {
     }
     if (changed && typeof this.onJarChange === 'function') {
       try {
-        this.onJarChange(this.jar);
+        await this.onJarChange(this.jar);
       } catch { /* ignore callback errors */ }
     }
   }
 
-  async #req(method, path, { form, referer, xhr } = {}) {
+  async #tryRecoverSession() {
+    if (typeof this.recoverSession !== 'function') return false;
+    if (this.#recoveringPromise) return this.#recoveringPromise;
+
+    this.#recoveringPromise = (async () => {
+      try {
+        return Boolean(await this.recoverSession(this));
+      } catch {
+        return false;
+      } finally {
+        this.#recoveringPromise = null;
+      }
+    })();
+
+    return this.#recoveringPromise;
+  }
+
+  async #req(method, path, { form, referer, xhr, isAuthFlow = false } = {}) {
     let url;
     if (path.startsWith('http')) {
       url = path;
@@ -141,7 +164,8 @@ export class SduClient {
       url = BASE + normalizedPath;
     }
     const headers = { 'User-Agent': UA, Accept: 'text/html,application/json,*/*' };
-    if (this.jar.size) headers.Cookie = this.#cookieHeader();
+    const cookieStr = this.#cookieHeader();
+    if (cookieStr) headers.Cookie = cookieStr;
     if (form) headers['Content-Type'] = 'application/x-www-form-urlencoded';
     if (referer) headers.Referer = referer;
     if (xhr) headers['X-Requested-With'] = 'XMLHttpRequest';
@@ -154,12 +178,29 @@ export class SduClient {
     for (let attempt = 0; attempt <= RETRIES; attempt++) {
       try {
         const res = await undiciFetch(url, { method, headers, body, redirect: 'manual', dispatcher });
-        this.#absorb(res);
+        const status = res.status;
+        const location = res.headers.get('location');
+        const contentType = res.headers.get('content-type') || '';
+        const text = await res.text();
+
+        // Do NOT overwrite an authenticated jar with an anonymous PHPSESSID
+        // issued when SDU redirects/rejects an IP-mismatched or expired request.
+        const isUnauthRejection =
+          !isAuthFlow &&
+          (status === 302 ||
+            /loginAuth\.php|verification\.php/i.test(location || '') ||
+            text.includes('#!3%6$#@458') ||
+            /name="password"|<title>\s*Login/i.test(text));
+
+        if (!isUnauthRejection) {
+          await this.#absorb(res);
+        }
+
         return {
-          status: res.status,
-          location: res.headers.get('location'),
-          contentType: res.headers.get('content-type') || '',
-          text: await res.text(),
+          status,
+          location,
+          contentType,
+          text,
         };
       } catch (e) {
         lastErr = e;
@@ -168,28 +209,31 @@ export class SduClient {
     }
     const cause = lastErr?.cause?.code || lastErr?.cause?.message || '';
     const hint = cause.includes('ENOTFOUND')
-      ? 'DNS не нашёл адрес портала — проверьте VPN/DNS и попробуйте ещё раз'
-      : 'проверьте сеть и попробуйте ещё раз';
-    throw new Error(`Не удалось связаться с порталом SDU (${cause || lastErr?.message}). ${hint}`);
+      ? 'DNS lookup failed for SDU portal — please check network/DNS and try again'
+      : 'Please check network connectivity and try again';
+    const netErr = new Error(`Unable to reach SDU portal (${cause || lastErr?.message}). ${hint}`);
+    netErr.sduUnavailable = true;
+    throw netErr;
   }
 
   /** POST /loginAuth.php. 302 -> index.php: 2FA не нужна; 302 -> verification.php: нужна. */
   async login(username, password) {
-    await this.#req('GET', '/'); // фиксируем PHPSESSID до логина
+    await this.#req('GET', '/', { isAuthFlow: true }); // фиксируем PHPSESSID до логина
     const r = await this.#req('POST', '/loginAuth.php', {
       form: { username, password, modstring: '', LogIn: ' Log in ' },
       referer: `${BASE}/`,
+      isAuthFlow: true,
     });
     if (r.status !== 302) return { ok: false, reason: 'bad_credentials' };
     if (/verification/i.test(r.location || '')) {
       // Сразу открываем страницу 2FA, как браузер: валидируем связь и состояние сессии,
       // чтобы ошибка сети всплыла здесь, а не при отправке кода.
-      await this.#req('GET', '/verification.php', { referer: `${BASE}/loginAuth.php` });
+      await this.#req('GET', '/verification.php', { referer: `${BASE}/loginAuth.php`, isAuthFlow: true });
       this.status = 'pending_2fa';
       return { ok: true, needs2fa: true };
     }
     // Переход на index.php после успешного логина для инициализации сессии портала
-    await this.#req('GET', r.location || '/index.php', { referer: `${BASE}/loginAuth.php` });
+    await this.#req('GET', r.location || '/index.php', { referer: `${BASE}/loginAuth.php`, isAuthFlow: true });
     this.status = 'authed';
     return { ok: true, needs2fa: false };
   }
@@ -199,10 +243,11 @@ export class SduClient {
     const r = await this.#req('POST', '/verification.php', {
       form: { code },
       referer: `${BASE}/verification.php`,
+      isAuthFlow: true,
     });
     if (r.status !== 302) return { ok: false, reason: 'bad_code' };
-    await this.#req('GET', r.location || '/loginAuth.php?verified=1');
-    await this.#req('GET', '/index.php', { referer: `${BASE}/loginAuth.php` });
+    await this.#req('GET', r.location || '/loginAuth.php?verified=1', { isAuthFlow: true });
+    await this.#req('GET', '/index.php', { referer: `${BASE}/loginAuth.php`, isAuthFlow: true });
     this.status = 'authed';
     return { ok: true };
   }
@@ -211,7 +256,7 @@ export class SduClient {
   async logout() {
     if (this.status === 'anonymous') return;
     try {
-      await this.#req('GET', '/index.php?mod=logout');
+      await this.#req('GET', '/index.php?mod=logout', { isAuthFlow: true });
     } catch { /* портал недоступен — всё равно чистим локальное состояние */ }
     this.jar.clear();
     this.status = 'anonymous';
@@ -222,7 +267,7 @@ export class SduClient {
    * URL — голый /index.php. Параметры в URL портал игнорирует и отдаёт
    * пустой ответ (проверено зондом: POST с телом -> CODE=1, GET/пустое тело -> пусто).
    */
-  async #ajx(action, params) {
+  async #ajx(action, params, _retried = false) {
     const form = { ajx: '1', mod: 'course_reg', action, ...params };
     form[String(Date.now())] = ''; // cache-buster, как на портале
     const r = await this.#req('POST', '/index.php', {
@@ -232,13 +277,20 @@ export class SduClient {
     });
     // 1. Проверяем HTTP-редирект на страницу логина
     if (r.status === 302 || /loginAuth\.php|verification\.php/i.test(r.location || '')) {
+      if (!_retried && (await this.#tryRecoverSession())) {
+        return this.#ajx(action, params, true);
+      }
       this.status = 'anonymous';
-      const e = new Error('Сессия портала истекла — войдите заново');
+      const e = new Error('Portal session expired — please log in again');
       e.sessionExpired = true;
       throw e;
     }
 
-    if (r.status !== 200) throw new Error(`SDU ajx ${action}: HTTP ${r.status}`);
+    if (r.status !== 200) {
+      const httpErr = new Error(`SDU ajx ${action}: HTTP ${r.status}`);
+      if (r.status >= 500) httpErr.sduUnavailable = true;
+      throw httpErr;
+    }
 
     let json;
     try {
@@ -251,25 +303,42 @@ export class SduClient {
         r.text.includes('#!3%6$#@458') ||
         /name="password"|loginAuth\.php|verification\.php|<title>\s*Login/i.test(r.text)
       ) {
+        if (!_retried && (await this.#tryRecoverSession())) {
+          return this.#ajx(action, params, true);
+        }
         this.status = 'anonymous';
-        const e = new Error('Сессия портала истекла — войдите заново');
+        const e = new Error('Portal session expired — please log in again');
         e.sessionExpired = true;
         throw e;
       }
       const excerpt = r.text.slice(0, 100).replace(/\s+/g, ' ').trim();
-      throw new Error(`SDU ajx ${action}: ${r.text.length ? `неожиданный ответ (${excerpt}…)` : 'пустой ответ портала'}`);
+      const parseErr = new Error(
+        `SDU ajx ${action}: ${r.text.length ? `unexpected portal response (${excerpt}…)` : 'empty portal response'}`
+      );
+      parseErr.sduUnavailable = true;
+      throw parseErr;
     }
     return json;
   }
 
   /** Страница Course Registration: term, трек, утверждённые/корзина. */
-  async getCourseReg() {
+  async getCourseReg(_retried = false) {
     const r = await this.#req('GET', '/index.php?mod=course_reg', { referer: `${BASE}/index.php` });
     if (r.status === 302 || /loginAuth\.php|verification\.php/i.test(r.location || '')) {
+      if (!_retried && (await this.#tryRecoverSession())) {
+        return this.getCourseReg(true);
+      }
       this.status = 'anonymous';
       return { authenticated: false };
     }
-    return parseCourseRegPage(r.text);
+    const parsed = parseCourseRegPage(r.text);
+    if (parsed.authenticated === false) {
+      if (!_retried && (await this.#tryRecoverSession())) {
+        return this.getCourseReg(true);
+      }
+      this.status = 'anonymous';
+    }
+    return parsed;
   }
 
   /** Куррикулум программы (mtype=by_prog, id = id трека из /api/me). */

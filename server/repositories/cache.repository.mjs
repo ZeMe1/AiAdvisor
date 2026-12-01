@@ -90,6 +90,23 @@ export class CacheRepository {
     return data;
   }
 
+  async getCurriculumByUsernamePrefix(username) {
+    if (!username) return null;
+    const prefix = `${String(username).toLowerCase()}:%`;
+    const { rows } = await pool.query(
+      `SELECT track_id, curriculum, cached_at FROM curriculum_cache WHERE LOWER(track_id) LIKE $1 ORDER BY cached_at DESC LIMIT 1`,
+      [prefix]
+    );
+    if (rows.length === 0) return null;
+    const row = rows[0];
+    const parts = String(row.track_id || '').split(':');
+    return {
+      trackId: parts.length > 1 ? parts.slice(1).join(':') : null,
+      curriculum: row.curriculum,
+      cachedAt: row.cached_at,
+    };
+  }
+
   async setCurriculum(trackId, curriculum, sectionsDefaults) {
     if (!trackId || !curriculum) return;
     const key = String(trackId);

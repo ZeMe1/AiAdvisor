@@ -151,15 +151,56 @@ export default function CoursePage() {
 
       <PrerequisitePanel eligibility={courseEligibility} />
 
-      <section className="card">
-        <h2>Step 1 · Theory (Lecture) sections <span className="muted small">— select lecture</span></h2>
-        <SectionTable
-          kind="N"
-          sections={data.theory}
-          selectedId={draft.N}
-          onSelect={(id) => setDraft({ ...draft, N: id })}
-        />
-      </section>
+      {data.sectionsUnavailable ? (
+        <section
+          className="card"
+          style={{
+            borderLeft: '4px solid #0070BA',
+            backgroundColor: '#F4F7FA',
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: '0.75rem',
+            }}
+          >
+            <div>
+              <h2 style={{ margin: '0 0 4px 0', color: '#002B49', fontSize: '16px' }}>
+                Live Section Quotas Temporarily Unavailable
+              </h2>
+              <p style={{ margin: 0, color: '#2D3B4E', fontSize: '13.5px' }}>
+                {data.sectionsNotice ||
+                  'Course metadata and eligibility were loaded from your academic profile, while live SDU portal section slots are syncing.'}
+              </p>
+            </div>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() =>
+                loadCourse(decodedCode, mufSqId, true).catch((err) => {
+                  toastRef.current.error('Failed to reload sections: ' + err.message);
+                })
+              }
+            >
+              Retry Loading Sections
+            </button>
+          </div>
+        </section>
+      ) : (
+        <section className="card">
+          <h2>Step 1 · Theory (Lecture) sections <span className="muted small">— select lecture</span></h2>
+          <SectionTable
+            kind="N"
+            sections={data.theory}
+            selectedId={draft.N}
+            onSelect={(id) => setDraft({ ...draft, N: id })}
+          />
+        </section>
+      )}
 
       {theory && data.practice.length > 0 && (
         <section className="card">

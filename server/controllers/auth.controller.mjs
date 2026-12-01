@@ -11,7 +11,7 @@ export class AuthController {
 
   async twoFa(req, res) {
     const { code } = req.body;
-    const result = await authService.submit2fa(req.client, req.sessionId, code);
+    const result = await authService.submit2fa(req.client, req.sessionId, code, req.session);
     res.json(result);
   }
 

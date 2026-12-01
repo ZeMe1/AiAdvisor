@@ -64,8 +64,12 @@ export const api = {
   generatePlan: (body) => j('/api/plan/generate', post(body || {})),
   savePlan: (body) => j('/api/plan/save', post(body || {})),
   getSavedPlan: (targetSemester) => j(`/api/plan${targetSemester ? `?targetSemester=${targetSemester}` : ''}`),
-  sections: (code, mufSqId) =>
-    j(`/api/sections?code=${encodeURIComponent(code)}${mufSqId ? `&mufSqId=${encodeURIComponent(mufSqId)}` : ''}`),
+  sections: (code, mufSqId, refresh = false) =>
+    j(
+      `/api/sections?code=${encodeURIComponent(code)}${mufSqId ? `&mufSqId=${encodeURIComponent(mufSqId)}` : ''}${
+        refresh ? '&refresh=1' : ''
+      }`
+    ),
   search: (code) => j(`/api/search?code=${encodeURIComponent(code)}`),
   electives: (payload) => j('/api/electives', post(payload)),
   profile: () => j('/api/profile'),

@@ -1,5 +1,11 @@
 import { SduClient } from '../../src/sdu/client.js';
 import { sessionRepository } from '../repositories/session.repository.mjs';
+import {
+  splitPersistedSduJar,
+  buildPersistedSduJar,
+  decryptSduCredentials,
+  encryptSduCredentials,
+} from '../utils/sdu-session-vault.mjs';
 
 const COOKIE = 'zeme_session';
 const COOKIE_MAX_AGE = 7 * 24 * 60 * 60; // 7 дней
@@ -51,16 +57,68 @@ export async function sessionMiddleware(req, res, next) {
     client.localRole = session.role;
     client.userId = session.user_id;
 
-    if (session.sdu_jar && typeof session.sdu_jar === 'object') {
-      for (const [k, v] of Object.entries(session.sdu_jar)) {
-        if (typeof v === 'string') client.jar.set(k, v);
-      }
+    const { cookies, encryptedAuth } = splitPersistedSduJar(session.sdu_jar);
+    let currentEncryptedAuth = encryptedAuth;
+
+    for (const [k, v] of Object.entries(cookies)) {
+      client.jar.set(k, v);
     }
 
-    // Автоматическое сохранение обновлений cookie-jar SDU в БД
-    client.onJarChange = (jar) => {
-      sessionRepository.updateSession(session.id, { sduJar: Object.fromEntries(jar) }).catch(console.error);
+    // Автоматическое сохранение обновлений cookie-jar SDU в БД с сохранением зашифрованного __auth
+    client.onJarChange = async (jar) => {
+      await sessionRepository
+        .updateSession(session.id, {
+          sduJar: buildPersistedSduJar(jar, currentEncryptedAuth),
+        })
+        .catch(console.error);
     };
+
+    // Прозрачное переоткрытие SDU-сессии на текущем IP контейнера при истечении/сбросе PHPSESSID
+    if (session.status === 'authed' && currentEncryptedAuth) {
+      client.recoverSession = async (targetClient) => {
+        const creds = decryptSduCredentials(currentEncryptedAuth);
+        if (!creds || !creds.username || !creds.password || creds.canSilentRelogin === false) {
+          return false;
+        }
+
+        const freshClient = new SduClient();
+        const prevUname = targetClient.jar.get('uname');
+        if (prevUname) freshClient.jar.set('uname', prevUname);
+
+        const relogin = await freshClient.login(creds.username, creds.password);
+        if (!relogin.ok) {
+          return false;
+        }
+
+        if (relogin.needs2fa) {
+          currentEncryptedAuth = encryptSduCredentials({
+            username: creds.username,
+            password: creds.password,
+            canSilentRelogin: false,
+          });
+          await sessionRepository
+            .updateSession(session.id, {
+              sduJar: buildPersistedSduJar(targetClient.jar, currentEncryptedAuth),
+            })
+            .catch(console.error);
+          return false;
+        }
+
+        targetClient.jar.clear();
+        for (const [k, v] of freshClient.jar.entries()) {
+          targetClient.jar.set(k, v);
+        }
+        targetClient.status = 'authed';
+
+        await sessionRepository
+          .updateSession(session.id, {
+            sduJar: buildPersistedSduJar(targetClient.jar, currentEncryptedAuth),
+          })
+          .catch(console.error);
+
+        return true;
+      };
+    }
 
     req.sessionId = session.id;
     req.session = session;
