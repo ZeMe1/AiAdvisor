@@ -4,6 +4,7 @@ export const sectionsQuerySchema = z.object({
   code: z.string({ required_error: 'specify ?code=' }).trim().min(1, 'course code cannot be empty'),
   mufSqId: z.string().optional(),
   refresh: z.string().optional(),
+  cacheOnly: z.string().optional(),
 });
 
 export const searchQuerySchema = z.object({

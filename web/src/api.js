@@ -1,3 +1,10 @@
+const SDU_BRIDGE_URL =
+  (typeof import.meta !== 'undefined' && import.meta.env?.VITE_SDU_BRIDGE_URL) ||
+  'https://sdu-bridge.aiadvisor-sdu.workers.dev';
+
+let pending2faBridgeToken = null;
+let inflightMeSync = null;
+
 async function j(url, opts = {}) {
   const res = await fetch(url, {
     headers: { 'Content-Type': 'application/json' },
@@ -14,9 +21,65 @@ async function j(url, opts = {}) {
     const err = new Error(data.error || res.statusText);
     err.status = res.status;
     err.sessionExpired = data.sessionExpired;
+    err.sduUnavailable = data.sduUnavailable;
     throw err;
   }
   return data;
+}
+
+async function bridgePost(path, body) {
+  const res = await fetch(`${SDU_BRIDGE_URL}${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body || {}),
+    signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(22_000) : undefined,
+  });
+  let data = {};
+  const text = await res.text();
+  try {
+    data = JSON.parse(text);
+  } catch {
+    data = { error: res.statusText || 'Bridge response error' };
+  }
+  if (!res.ok) {
+    const err = new Error(data.error || res.statusText || 'SDU Bridge request failed');
+    err.status = res.status;
+    err.sessionExpired = data.sessionExpired;
+    err.sduUnavailable = data.sduUnavailable;
+    throw err;
+  }
+  return data;
+}
+
+function extractBridgeTokenFromPayload(bridgePayload) {
+  try {
+    const parsed = JSON.parse(bridgePayload);
+    return parsed?.data?.bridgeToken || null;
+  } catch {
+    return null;
+  }
+}
+
+async function syncMeViaBridge() {
+  if (inflightMeSync) return inflightMeSync;
+  inflightMeSync = (async () => {
+    try {
+      const ctx = await j('/api/bridge/context').catch(() => null);
+      if (!ctx?.bridgeToken) return null;
+      const bRes = await bridgePost('/me', { bridgeToken: ctx.bridgeToken });
+      if (!bRes?.bridgePayload || !bRes?.bridgeSignature) return null;
+      return await j(
+        '/api/bridge/me',
+        post({
+          bridgePayload: bRes.bridgePayload,
+          bridgeSignature: bRes.bridgeSignature,
+        })
+      );
+    } finally {
+      inflightMeSync = null;
+    }
+  })();
+  return inflightMeSync;
 }
 
 async function downloadBlob(url) {
@@ -49,11 +112,91 @@ async function downloadBlob(url) {
 const post = (body) => ({ method: 'POST', body: JSON.stringify(body) });
 
 export const api = {
-  login: (username, password) => j('/api/auth/login', post({ username, password })),
-  twoFa: (code) => j('/api/auth/2fa', post({ code })),
-  logout: () => j('/api/auth/logout', { method: 'POST' }),
-  me: (refresh = false) => j(`/api/me${refresh ? '?refresh=1' : ''}`),
-  curriculum: () => j('/api/curriculum'),
+  login: async (username, password) => {
+    pending2faBridgeToken = null;
+    let bridgeResult = null;
+    try {
+      bridgeResult = await bridgePost('/login', { username, password });
+    } catch (err) {
+      // Auth rejections (400/401/403) from SDU via bridge surface immediately
+      if (err?.status === 400 || err?.status === 401 || err?.status === 403) {
+        throw err;
+      }
+      // Network fallback to direct server login (e.g. local dev without internet to workers.dev)
+      return j('/api/auth/login', post({ username, password }));
+    }
+
+    if (bridgeResult?.status === '2fa_required') {
+      pending2faBridgeToken = extractBridgeTokenFromPayload(bridgeResult.bridgePayload);
+    }
+
+    return j(
+      '/api/auth/login',
+      post({
+        username,
+        password: '__sdu_bridge_verified__',
+        bridgePayload: bridgeResult.bridgePayload,
+        bridgeSignature: bridgeResult.bridgeSignature,
+      })
+    );
+  },
+
+  twoFa: async (code) => {
+    let bridgeToken = pending2faBridgeToken;
+    if (!bridgeToken) {
+      const tokenRes = await j('/api/auth/bridge-token').catch(() => null);
+      bridgeToken = tokenRes?.bridgeToken || null;
+    }
+
+    if (!bridgeToken) {
+      return j('/api/auth/2fa', post({ code }));
+    }
+
+    const bridgeResult = await bridgePost('/2fa', { code, bridgeToken });
+    pending2faBridgeToken = null;
+
+    return j(
+      '/api/auth/2fa',
+      post({
+        code,
+        bridgePayload: bridgeResult.bridgePayload,
+        bridgeSignature: bridgeResult.bridgeSignature,
+      })
+    );
+  },
+
+  logout: () => {
+    pending2faBridgeToken = null;
+    return j('/api/auth/logout', { method: 'POST' });
+  },
+
+  me: async (refresh = false) => {
+    if (refresh) {
+      const synced = await syncMeViaBridge().catch(() => null);
+      if (synced) return synced;
+      return j('/api/me?refresh=1');
+    }
+
+    const data = await j('/api/me');
+    if (data?.stale && !data?.demo) {
+      // Refresh stale cache asynchronously in the background without blocking app boot
+      syncMeViaBridge().catch(() => {});
+    }
+    return data;
+  },
+
+  curriculum: async () => {
+    try {
+      return await j('/api/curriculum');
+    } catch (err) {
+      const synced = await syncMeViaBridge().catch(() => null);
+      if (synced) {
+        return j('/api/curriculum');
+      }
+      throw err;
+    }
+  },
+
   roadmap: () => j('/api/roadmap'),
   eligibility: () => j('/api/eligibility'),
   recommendations: () => j('/api/recommendations'),
@@ -64,14 +207,85 @@ export const api = {
   generatePlan: (body) => j('/api/plan/generate', post(body || {})),
   savePlan: (body) => j('/api/plan/save', post(body || {})),
   getSavedPlan: (targetSemester) => j(`/api/plan${targetSemester ? `?targetSemester=${targetSemester}` : ''}`),
-  sections: (code, mufSqId, refresh = false) =>
-    j(
-      `/api/sections?code=${encodeURIComponent(code)}${mufSqId ? `&mufSqId=${encodeURIComponent(mufSqId)}` : ''}${
-        refresh ? '&refresh=1' : ''
-      }`
-    ),
-  search: (code) => j(`/api/search?code=${encodeURIComponent(code)}`),
-  electives: (payload) => j('/api/electives', post(payload)),
+
+  sections: async (code, mufSqId, refresh = false) => {
+    const qsBase = `code=${encodeURIComponent(code)}${mufSqId ? `&mufSqId=${encodeURIComponent(mufSqId)}` : ''}`;
+
+    if (!refresh) {
+      const cached = await j(`/api/sections?${qsBase}&cacheOnly=1`).catch(() => null);
+      if (cached && !cached.cacheMiss) {
+        return cached;
+      }
+    }
+
+    const ctx = await j(`/api/bridge/context?code=${encodeURIComponent(code)}`).catch(() => null);
+    if (ctx?.bridgeToken) {
+      try {
+        const bRes = await bridgePost('/sections', {
+          bridgeToken: ctx.bridgeToken,
+          dk: code,
+          pc: ctx.params?.pc ?? null,
+          py: ctx.params?.py ?? null,
+          track: ctx.params?.track || ctx.progTrack || 'TRACK0',
+          mufSqId: mufSqId || null,
+        });
+        if (bRes?.bridgePayload && bRes?.bridgeSignature) {
+          return await j(
+            '/api/bridge/sections',
+            post({
+              bridgePayload: bRes.bridgePayload,
+              bridgeSignature: bRes.bridgeSignature,
+            })
+          );
+        }
+      } catch {
+        // Fall through to graceful server cache/catalog fallback
+      }
+    }
+
+    return j(`/api/sections?${qsBase}${refresh ? '&refresh=1' : ''}`);
+  },
+
+  search: (code) => api.sections(code, undefined, false),
+
+  electives: async (payload) => {
+    const ctx = await j('/api/bridge/context').catch(() => null);
+    if (ctx?.bridgeToken) {
+      try {
+        const candidates = Array.isArray(payload?.candidates) ? payload.candidates : [];
+        const groupTitle = payload?.groupName
+          ? `${payload.groupName} (${candidates.join(', ')})`
+          : '';
+        const bRes = await bridgePost('/electives', {
+          bridgeToken: ctx.bridgeToken,
+          dk: payload?.dk,
+          mufSqId: payload?.mufSqId ?? null,
+          periodNo: payload?.periodNo ?? null,
+          groupTitle,
+          pc: ctx.params?.pc ?? null,
+          py: ctx.params?.py ?? null,
+          track: ctx.params?.track || ctx.progTrack || 'TRACK0',
+          codeType: payload?.codeType ?? 'R',
+          lgCode: payload?.lgCode ?? '',
+          type: payload?.type ?? 'NAE',
+        });
+        if (bRes?.bridgePayload && bRes?.bridgeSignature) {
+          return await j(
+            '/api/bridge/electives',
+            post({
+              bridgePayload: bRes.bridgePayload,
+              bridgeSignature: bRes.bridgeSignature,
+              candidates,
+            })
+          );
+        }
+      } catch {
+        // Fall through to server fallback candidates
+      }
+    }
+
+    return j('/api/electives', post(payload));
+  },
   profile: () => j('/api/profile'),
   updateProfile: (body) => j('/api/profile', { method: 'PUT', body: JSON.stringify(body) }),
   getMyAdvisor: () => j('/api/advisor'),

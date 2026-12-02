@@ -4,6 +4,7 @@ const VAULT_PREFIX = 'v1';
 const VAULT_SALT = 'zeme-sdu-session-vault-v1';
 const INTERNAL_KEY_PREFIX = '__';
 export const SDU_AUTH_VAULT_KEY = '__auth';
+export const SDU_BRIDGE_TOKEN_KEY = '__bridge';
 
 let cachedDerivedKey = null;
 let cachedSecretSource = null;
@@ -92,26 +93,30 @@ export function decryptSduCredentials(token) {
 export function splitPersistedSduJar(rawJar) {
   const cookies = {};
   let encryptedAuth = null;
+  let bridgeToken = null;
 
   if (rawJar && typeof rawJar === 'object') {
     for (const [k, v] of Object.entries(rawJar)) {
       if (k === SDU_AUTH_VAULT_KEY && typeof v === 'string') {
         encryptedAuth = v;
+      } else if (k === SDU_BRIDGE_TOKEN_KEY && typeof v === 'string') {
+        bridgeToken = v;
       } else if (!k.startsWith(INTERNAL_KEY_PREFIX) && typeof v === 'string') {
         cookies[k] = v;
       }
     }
   }
 
-  return { cookies, encryptedAuth };
+  return { cookies, encryptedAuth, bridgeToken };
 }
 
 /**
  * Merges a Map or plain object of SDU HTTP cookies with the internal `__auth`
- * vault token for persistence in `sessions.sdu_jar`.
+ * and `__bridge` vault tokens for persistence in `sessions.sdu_jar`.
  */
-export function buildPersistedSduJar(jarOrObj, encryptedAuth = null) {
+export function buildPersistedSduJar(jarOrObj, encryptedAuth = null, bridgeToken = undefined) {
   const out = {};
+  let existingBridge = null;
   const entries =
     jarOrObj instanceof Map
       ? jarOrObj.entries()
@@ -120,13 +125,20 @@ export function buildPersistedSduJar(jarOrObj, encryptedAuth = null) {
       : [];
 
   for (const [k, v] of entries) {
-    if (!String(k).startsWith(INTERNAL_KEY_PREFIX) && typeof v === 'string') {
+    if (k === SDU_BRIDGE_TOKEN_KEY && typeof v === 'string') {
+      existingBridge = v;
+    } else if (!String(k).startsWith(INTERNAL_KEY_PREFIX) && typeof v === 'string') {
       out[k] = v;
     }
   }
 
   if (encryptedAuth && typeof encryptedAuth === 'string') {
     out[SDU_AUTH_VAULT_KEY] = encryptedAuth;
+  }
+
+  const resolvedBridge = bridgeToken !== undefined ? bridgeToken : existingBridge;
+  if (resolvedBridge && typeof resolvedBridge === 'string') {
+    out[SDU_BRIDGE_TOKEN_KEY] = resolvedBridge;
   }
 
   return out;

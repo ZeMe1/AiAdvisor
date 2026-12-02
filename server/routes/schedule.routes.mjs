@@ -30,6 +30,12 @@ router.get('/sections', validateQuery(sectionsQuerySchema), asyncHandler((req, r
 router.get('/search', validateQuery(searchQuerySchema), asyncHandler((req, res) => scheduleController.search(req, res)));
 router.post('/electives', validateBody(electivesBodySchema), asyncHandler((req, res) => scheduleController.getElectives(req, res)));
 
+// Cloudflare Edge SDU Bridge synchronization endpoints (ECDSA P-256 verified)
+router.get('/bridge/context', asyncHandler((req, res) => scheduleController.getBridgeContext(req, res)));
+router.post('/bridge/me', asyncHandler((req, res) => scheduleController.syncBridgeMe(req, res)));
+router.post('/bridge/sections', asyncHandler((req, res) => scheduleController.syncBridgeSections(req, res)));
+router.post('/bridge/electives', asyncHandler((req, res) => scheduleController.syncBridgeElectives(req, res)));
+
 // Academic Progress & Transcript Management (US9 & US10)
 router.get('/progress', asyncHandler((req, res) => scheduleController.getProgress(req, res)));
 router.get(

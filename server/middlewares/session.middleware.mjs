@@ -57,8 +57,9 @@ export async function sessionMiddleware(req, res, next) {
     client.localRole = session.role;
     client.userId = session.user_id;
 
-    const { cookies, encryptedAuth } = splitPersistedSduJar(session.sdu_jar);
+    const { cookies, encryptedAuth, bridgeToken } = splitPersistedSduJar(session.sdu_jar);
     let currentEncryptedAuth = encryptedAuth;
+    client.bridgeToken = bridgeToken || null;
 
     for (const [k, v] of Object.entries(cookies)) {
       client.jar.set(k, v);
@@ -68,7 +69,7 @@ export async function sessionMiddleware(req, res, next) {
     client.onJarChange = async (jar) => {
       await sessionRepository
         .updateSession(session.id, {
-          sduJar: buildPersistedSduJar(jar, currentEncryptedAuth),
+          sduJar: buildPersistedSduJar(jar, currentEncryptedAuth, client.bridgeToken),
         })
         .catch(console.error);
     };

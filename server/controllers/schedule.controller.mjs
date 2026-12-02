@@ -1,4 +1,5 @@
 import { scheduleService } from '../services/schedule.service.mjs';
+import { sduBridgeService } from '../services/sdu-bridge.service.mjs';
 import { prerequisiteService } from '../services/prerequisite.service.mjs';
 import { curriculumService } from '../services/curriculum.service.mjs';
 import { recommendationService } from '../services/recommendation.service.mjs';
@@ -109,18 +110,40 @@ export class ScheduleController {
   }
 
   async getSections(req, res) {
-    const { code, mufSqId, refresh } = req.query;
+    const { code, mufSqId, refresh, cacheOnly } = req.query;
     const data = await scheduleService.getSections(req.client, code, mufSqId, {
       forceRefresh: refresh === '1',
+      cacheOnly: cacheOnly === '1',
     });
     const username = req.client?.localUsername || req.session?.username;
-    if (username && code) {
+    if (username && code && !data?.cacheMiss) {
       analyticsRepository.recordEventSafe({
         username,
         eventType: 'course_view',
         courseCode: code,
       });
     }
+    res.json(data);
+  }
+
+  async getBridgeContext(req, res) {
+    const code = String(req.query.code || '').trim();
+    const ctx = await sduBridgeService.getBridgeContext(req.session, code);
+    res.json(ctx);
+  }
+
+  async syncBridgeMe(req, res) {
+    const data = await sduBridgeService.ingestMeEnvelope(req.session, req.body || {});
+    res.json(data);
+  }
+
+  async syncBridgeSections(req, res) {
+    const data = await sduBridgeService.ingestSectionsEnvelope(req.session, req.body || {});
+    res.json(data);
+  }
+
+  async syncBridgeElectives(req, res) {
+    const data = await sduBridgeService.ingestElectivesEnvelope(req.session, req.body || {});
     res.json(data);
   }
 

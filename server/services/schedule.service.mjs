@@ -127,6 +127,10 @@ export class ScheduleService {
     if (trackId) {
       const cached = await cacheRepository.getCurriculum(cacheKey(trackId));
       if (cached) return cached.curriculum;
+      if (client?.bridgeToken) {
+        const bridgeCurr = await cacheRepository.getCurriculum(cacheKey(trackId), Infinity);
+        if (bridgeCurr) return bridgeCurr.curriculum;
+      }
     }
 
     // 2. Только если trackId ещё нет в БД, запрашиваем страницу регистраций
@@ -179,6 +183,23 @@ export class ScheduleService {
     if (!forceRefresh) {
       const cached = await cacheRepository.getStudentData(client.localUsername);
       if (cached) return cached;
+
+      if (client?.bridgeToken) {
+        const bridgeCached = await cacheRepository.getStudentData(client.localUsername, Infinity);
+        if (bridgeCached) {
+          return { ...bridgeCached, stale: true };
+        }
+        return {
+          authenticated: true,
+          term: null,
+          isApproved: false,
+          track: null,
+          progTrack: 'TRACK0',
+          approved: [],
+          schedule: [],
+          stale: true,
+        };
+      }
     }
 
     // 2. Запрашиваем свежие данные с портала SDU
@@ -303,7 +324,7 @@ export class ScheduleService {
     return sduClient.searchCourse(code, progTrack ?? 'TRACK0');
   }
 
-  async getSections(client, code, mufSqId, { forceRefresh = false } = {}) {
+  async getSections(client, code, mufSqId, { forceRefresh = false, cacheOnly = false } = {}) {
     if (DEMO) return demo.sections(code);
 
     const upperCode = String(code || '').trim().toUpperCase();
@@ -313,6 +334,7 @@ export class ScheduleService {
     if (!forceRefresh) {
       const cached = await cacheRepository.getSections(cacheKey);
       if (cached) return cached;
+      if (cacheOnly) return { cacheMiss: true };
     }
 
     let curriculum = null;

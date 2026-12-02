@@ -95,7 +95,11 @@ function resilientLookup(hostname, options, callback) {
 const proxyUrl = process.env.SDU_PROXY || process.env.HTTPS_PROXY;
 const dispatcher = proxyUrl
   ? new ProxyAgent(proxyUrl) // DNS резолвит прокси
-  : new Agent({ connect: { lookup: resilientLookup }, headersTimeout: 30_000, bodyTimeout: 30_000 });
+  : new Agent({
+      connect: { lookup: resilientLookup, timeout: 4_500 },
+      headersTimeout: 20_000,
+      bodyTimeout: 20_000,
+    });
 
 export class SduClient {
   #recoveringPromise = null;
@@ -204,6 +208,11 @@ export class SduClient {
         };
       } catch (e) {
         lastErr = e;
+        const errCode = e?.cause?.code || '';
+        // Do not repeat 4x10s retries when TCP SYN is dropped by a firewall
+        if (errCode === 'UND_ERR_CONNECT_TIMEOUT' && attempt >= 1) {
+          break;
+        }
         if (attempt < RETRIES) await new Promise((r) => setTimeout(r, 350 * (attempt + 1)));
       }
     }
