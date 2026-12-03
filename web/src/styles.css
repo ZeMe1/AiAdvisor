@@ -273,6 +273,7 @@ svg {
 }
 
 .nav-btn {
+  position: relative;
   width: 100%;
   min-height: 35px;
   padding: 6px 10px;
@@ -296,9 +297,28 @@ svg {
   color: #E2E8F0;
 }
 
+.nav-btn::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 3px;
+  height: 18px;
+  border-radius: 0 3px 3px 0;
+  background: #60A5FA;
+  transform: translateY(-50%) scaleY(0);
+  opacity: 0;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease;
+}
+
 .nav-btn.active {
   background: var(--sb-active-bg);
   color: var(--sb-active-text);
+}
+
+.nav-btn.active::before {
+  transform: translateY(-50%) scaleY(1);
+  opacity: 1;
 }
 
 .nav-btn-label {
@@ -676,6 +696,17 @@ input[type="range"].slider::-webkit-slider-thumb {
   border-radius: 50%;
   background: var(--accent);
   cursor: pointer;
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.16s ease;
+}
+
+input[type="range"].slider:hover::-webkit-slider-thumb {
+  transform: scale(1.16);
+  box-shadow: 0 0 0 4px rgba(15, 76, 129, 0.16);
+}
+
+input[type="range"].slider:active::-webkit-slider-thumb {
+  transform: scale(1.22);
+  box-shadow: 0 0 0 6px rgba(15, 76, 129, 0.22);
 }
 
 input[type="range"].slider::-moz-range-thumb {
@@ -685,6 +716,17 @@ input[type="range"].slider::-moz-range-thumb {
   border: none;
   background: var(--accent);
   cursor: pointer;
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.16s ease;
+}
+
+input[type="range"].slider:hover::-moz-range-thumb {
+  transform: scale(1.16);
+  box-shadow: 0 0 0 4px rgba(15, 76, 129, 0.16);
+}
+
+input[type="range"].slider:active::-moz-range-thumb {
+  transform: scale(1.22);
+  box-shadow: 0 0 0 6px rgba(15, 76, 129, 0.22);
 }
 
 /* =========================================================================
@@ -1838,6 +1880,195 @@ input[type="range"].slider::-moz-range-thumb {
 
 .tbl tbody tr td {
   transition: background-color 0.12s ease;
+}
+
+/* =========================================================================
+   Interactive Micro-Animations Pack (1–6)
+   ========================================================================= */
+@keyframes barGrowX {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes barGrowY {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes typingDot {
+  0%, 80%, 100% {
+    opacity: 0.3;
+    transform: translateY(0) scale(0.85);
+  }
+  40% {
+    opacity: 1;
+    transform: translateY(-2.5px) scale(1);
+  }
+}
+
+@keyframes chipPopIn {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes conflictShake {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-3px);
+  }
+  45% {
+    transform: translateX(3px);
+  }
+  70% {
+    transform: translateX(-2px);
+  }
+  88% {
+    transform: translateX(1.5px);
+  }
+}
+
+@keyframes confirmPop {
+  0% {
+    transform: scale(0.94);
+  }
+  55% {
+    transform: scale(1.045);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* 1. Smooth Progress Bars & Analytics Chart Bars */
+.progress-bar-fill {
+  transform-origin: left center;
+  animation: barGrowX 0.42s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  transition: width 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.chart-bar-rect {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: barGrowY 0.36s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  transition: height 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    y 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.14s ease;
+}
+
+/* 2. Live AI Assistant Typing Dots */
+.ai-typing-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.typing-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 3.5px;
+  height: 14px;
+}
+
+.typing-dots span {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: typingDot 1.15s ease-in-out infinite;
+}
+
+.typing-dots span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.typing-dots span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+/* 3. Schedule Slot Selection Pop-In & Conflict Micro-Shake */
+.chip-sel,
+.chip-draft {
+  animation: chipPopIn 0.2s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.chip-conflict,
+.alert-conflict-shake {
+  animation: conflictShake 0.28s ease-in-out;
+}
+
+/* 4. Smooth Accordion Expand / Collapse (My Progress Semesters) */
+.accordion-trigger {
+  transition: background-color 0.14s ease;
+}
+
+.accordion-trigger:hover {
+  background: var(--bg-muted) !important;
+}
+
+.accordion-chevron {
+  display: inline-block;
+  width: 12px;
+  text-align: center;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.accordion-chevron.is-open {
+  transform: rotate(90deg);
+}
+
+.accordion-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
+}
+
+.accordion-panel.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.accordion-inner {
+  overflow: hidden;
+}
+
+/* 5. Confirmation Pulse on Recommendations & Status Pills */
+.pill {
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.pill-pop,
+.btn-interest-active {
+  animation: confirmPop 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* 6. Primary CTA Shadow Lift & Arrow Micro-Shift */
+.btn-primary:not(:disabled):hover {
+  box-shadow: 0 2px 8px rgba(15, 76, 129, 0.22);
+}
+
+.cta-arrow {
+  display: inline-block;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.btn:not(:disabled):hover .cta-arrow {
+  transform: translateX(3px);
 }
 
 @media (prefers-reduced-motion: reduce) {

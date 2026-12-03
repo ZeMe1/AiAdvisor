@@ -176,7 +176,7 @@ export default function SimulationPage() {
         <div className="card" style={{ padding: 18 }}>
           <div className="t-meta">Academic Overload Risk</div>
           <div style={{ margin: '8px 0 6px' }}>
-            <span className={`pill ${riskPillClass}`}>
+            <span key={risk.riskWarning} className={`pill ${riskPillClass} pill-pop`}>
               {risk.riskWarning || 'Balanced'}
             </span>
           </div>
@@ -205,6 +205,7 @@ export default function SimulationPage() {
             }}
           >
             <div
+              className="progress-bar-fill"
               style={{
                 width: `${completedPct}%`,
                 height: '100%',

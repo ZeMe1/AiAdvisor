@@ -493,7 +493,7 @@ export default function ProgressPage({ initialSection = 'dashboard' }) {
             className="btn btn-primary"
             onClick={() => navigate('/recommendations')}
           >
-            Recommendations →
+            Recommendations <span className="cta-arrow">→</span>
           </button>
         </div>
       </div>
@@ -546,6 +546,7 @@ export default function ProgressPage({ initialSection = 'dashboard' }) {
                 }}
               >
                 <div
+                  className="progress-bar-fill"
                   style={{
                     width: `${deg.completionPercent}%`,
                     height: '100%',
@@ -645,6 +646,7 @@ export default function ProgressPage({ initialSection = 'dashboard' }) {
                     >
                       <button
                         type="button"
+                        className="accordion-trigger"
                         onClick={() =>
                           setExpandedSemesters((prev) => ({
                             ...prev,
@@ -668,8 +670,9 @@ export default function ProgressPage({ initialSection = 'dashboard' }) {
                         }}
                       >
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                          <span style={{ fontWeight: 600 }}>
-                            {isOpen ? '▾' : '▸'} {sem.label}
+                          <span style={{ fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                            <span className={`accordion-chevron ${isOpen ? 'is-open' : ''}`}>▸</span>
+                            <span>{sem.label}</span>
                           </span>
                           <span className="t-meta">{sem.completedEcts} ECTS completed</span>
                         </div>
@@ -678,46 +681,48 @@ export default function ProgressPage({ initialSection = 'dashboard' }) {
                         </span>
                       </button>
 
-                      {isOpen && (
-                        <div className="tbl-wrap">
-                          <table className="tbl">
-                            <thead>
-                              <tr>
-                                <th style={{ width: 120 }}>Code</th>
-                                <th>Course Title</th>
-                                <th style={{ width: 85 }}>ECTS</th>
-                                <th style={{ width: 80 }}>Grade</th>
-                                <th style={{ width: 120 }}>Status</th>
-                                <th style={{ width: 150 }}>Source</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {sem.courses.map((c, idx) => (
-                                <tr key={`${c.code}-${idx}`}>
-                                  <td style={{ fontWeight: 500, color: 'var(--accent)' }}>{c.code}</td>
-                                  <td>{c.name}</td>
-                                  <td>{c.ects} ECTS</td>
-                                  <td style={{ fontWeight: 500 }}>{c.grade || '—'}</td>
-                                  <td>
-                                    {c.status === 'passed' ? (
-                                      <span className="pill pill-ok">Completed</span>
-                                    ) : c.status === 'failed' ? (
-                                      <span className="pill pill-err">Failed</span>
-                                    ) : c.status === 'taken' ? (
-                                      <span className="pill pill-warn">In Progress</span>
-                                    ) : (
-                                      <span className="pill pill-neutral">Upcoming</span>
-                                    )}
-                                  </td>
-                                  <td className="t-meta">
-                                    {c.source === 'transcript' ? 'Uploaded Transcript' : 'SDU Portal'}
-                                  </td>
+                      <div className={`accordion-panel ${isOpen ? 'is-open' : ''}`}>
+                        <div className="accordion-inner">
+                          <div className="tbl-wrap">
+                            <table className="tbl">
+                              <thead>
+                                <tr>
+                                  <th style={{ width: 120 }}>Code</th>
+                                  <th>Course Title</th>
+                                  <th style={{ width: 85 }}>ECTS</th>
+                                  <th style={{ width: 80 }}>Grade</th>
+                                  <th style={{ width: 120 }}>Status</th>
+                                  <th style={{ width: 150 }}>Source</th>
                                 </tr>
-                              ))}
-                            </tbody>
-                          </table>
+                              </thead>
+                              <tbody>
+                                {sem.courses.map((c, idx) => (
+                                  <tr key={`${c.code}-${idx}`}>
+                                    <td style={{ fontWeight: 500, color: 'var(--accent)' }}>{c.code}</td>
+                                    <td>{c.name}</td>
+                                    <td>{c.ects} ECTS</td>
+                                    <td style={{ fontWeight: 500 }}>{c.grade || '—'}</td>
+                                    <td>
+                                      {c.status === 'passed' ? (
+                                        <span className="pill pill-ok">Completed</span>
+                                      ) : c.status === 'failed' ? (
+                                        <span className="pill pill-err">Failed</span>
+                                      ) : c.status === 'taken' ? (
+                                        <span className="pill pill-warn">In Progress</span>
+                                      ) : (
+                                        <span className="pill pill-neutral">Upcoming</span>
+                                      )}
+                                    </td>
+                                    <td className="t-meta">
+                                      {c.source === 'transcript' ? 'Uploaded Transcript' : 'SDU Portal'}
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
                         </div>
-                      )}
+                      </div>
                     </div>
                   );
                 })}

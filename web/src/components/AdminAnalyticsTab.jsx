@@ -553,6 +553,7 @@ export default function AdminAnalyticsTab({ onOpenGroupReport }) {
                           fill={hoveredDayIdx === idx ? 'rgba(15, 76, 129, 0.06)' : 'transparent'}
                         />
                         <rect
+                          className="chart-bar-rect"
                           x={centerX - barW - 1}
                           y={dauY}
                           width={barW}
@@ -563,6 +564,7 @@ export default function AdminAnalyticsTab({ onOpenGroupReport }) {
                           <title>{`${day.label} (${day.date}): ${day.dau} Unique DAU`}</title>
                         </rect>
                         <rect
+                          className="chart-bar-rect"
                           x={centerX + 1}
                           y={regY}
                           width={barW}
@@ -672,6 +674,7 @@ export default function AdminAnalyticsTab({ onOpenGroupReport }) {
                                 }}
                               >
                                 <div
+                                  className="progress-bar-fill"
                                   style={{
                                     width: `${barPct}%`,
                                     height: '100%',
@@ -733,6 +736,7 @@ export default function AdminAnalyticsTab({ onOpenGroupReport }) {
                       }}
                     >
                       <div
+                        className="progress-bar-fill"
                         style={{
                           width: `${item.value > 0 ? Math.max(6, item.pct) : 0}%`,
                           height: '100%',

@@ -135,7 +135,7 @@ export default function ProfilePage() {
             className="btn btn-primary"
             onClick={() => navigate('/messages')}
           >
-            Open Advisor Inbox →
+            Open Advisor Inbox <span className="cta-arrow">→</span>
           </button>
         )}
       </div>

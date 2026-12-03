@@ -164,7 +164,7 @@ export default function CoursePage() {
       <PrerequisitePanel eligibility={courseEligibility} />
 
       {conflict && (
-        <div className="alert alert-err">
+        <div className="alert alert-err alert-conflict-shake">
           <span>
             Selected slots conflict with courses in your basket or local plan — highlighted in red on the schedule grid.
           </span>

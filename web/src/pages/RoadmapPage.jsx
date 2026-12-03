@@ -198,7 +198,7 @@ export default function RoadmapPage() {
             className="btn btn-primary"
             onClick={() => navigate('/simulation')}
           >
-            Open What-If Simulator →
+            Open What-If Simulator <span className="cta-arrow">→</span>
           </button>
         </div>
       </div>
@@ -263,8 +263,8 @@ export default function RoadmapPage() {
             display: 'flex',
           }}
         >
-          <div style={{ width: `${progressPercent}%`, background: 'var(--ok-dot)' }} />
-          <div style={{ width: `${inProgressPercent}%`, background: 'var(--accent)' }} />
+          <div className="progress-bar-fill" style={{ width: `${progressPercent}%`, background: 'var(--ok-dot)' }} />
+          <div className="progress-bar-fill" style={{ width: `${inProgressPercent}%`, background: 'var(--accent)' }} />
         </div>
       </section>
 

@@ -343,7 +343,7 @@ export default function RecommendationsPage() {
         </div>
 
         <button type="button" className="btn" onClick={() => navigate('/simulation')}>
-          What-If Simulator →
+          What-If Simulator <span className="cta-arrow">→</span>
         </button>
       </div>
 
@@ -390,9 +390,9 @@ export default function RecommendationsPage() {
                 )}
                 {planData &&
                   (planApproved ? (
-                    <span className="pill pill-ok">Approved Plan</span>
+                    <span className="pill pill-ok pill-pop">Approved Plan</span>
                   ) : (
-                    <span className="pill pill-warn">Draft Suggestion</span>
+                    <span className="pill pill-warn pill-pop">Draft Suggestion</span>
                   ))}
               </div>
 
@@ -427,7 +427,7 @@ export default function RecommendationsPage() {
                     className="btn btn-sm"
                     onClick={() => navigate('/roadmap')}
                   >
-                    View on Roadmap →
+                    View on Roadmap <span className="cta-arrow">→</span>
                   </button>
                 )}
               </div>
@@ -624,7 +624,7 @@ export default function RecommendationsPage() {
                             <div style={{ display: 'flex', gap: 5 }}>
                               <button
                                 type="button"
-                                className={`btn btn-sm ${c.feedback === true ? 'btn-primary' : ''}`}
+                                className={`btn btn-sm ${c.feedback === true ? 'btn-primary btn-interest-active' : ''}`}
                                 disabled={isBusy}
                                 onClick={() => handleFeedback(c, true)}
                               >

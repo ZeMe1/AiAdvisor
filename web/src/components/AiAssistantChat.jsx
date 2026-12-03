@@ -654,7 +654,14 @@ export default function AiAssistantChat() {
             {isTyping && (
               <div className="ai-chat-bubble-row assistant-row">
                 <div className="ai-chat-bubble assistant-bubble">
-                  <span className="t-meta">Assistant is preparing a response…</span>
+                  <div className="ai-typing-row">
+                    <span className="typing-dots" aria-hidden="true">
+                      <span />
+                      <span />
+                      <span />
+                    </span>
+                    <span className="t-meta">Assistant is preparing a response…</span>
+                  </div>
                 </div>
               </div>
             )}
