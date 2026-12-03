@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api.js';
 import { useToast } from '../shared/ui/Toast.jsx';
+import { TableSkeleton } from '../shared/ui/Skeleton.jsx';
 
 const PRESETS = [
   [12, 'Light (12)'],
@@ -219,11 +220,7 @@ export default function SimulationPage() {
 
       {/* Simulated Semesters Allocation */}
       {loading ? (
-        <section className="card">
-          <div className="card-body">
-            <span className="t-meta">Recalculating simulation trajectory…</span>
-          </div>
-        </section>
+        <TableSkeleton rows={5} columns={4} inCard />
       ) : (
         <div
           style={{

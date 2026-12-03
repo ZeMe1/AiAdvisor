@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { api } from '../../api.js';
 import { useToast } from '../../shared/ui/Toast.jsx';
+import { TableSkeleton } from '../../shared/ui/Skeleton.jsx';
 import ConfirmModal from '../../shared/ui/ConfirmModal.jsx';
 import { clearRecommendationsCache } from '../../pages/RecommendationsPage.jsx';
 
@@ -368,7 +369,7 @@ export default function AdminCurriculumsTab({ users }) {
       <section className="card">
         {loadingCurriculums ? (
           <div className="card-body">
-            <span className="t-meta">Loading academic curriculums…</span>
+            <TableSkeleton rows={5} columns={6} />
           </div>
         ) : (
           <div className="tbl-wrap">

@@ -6,6 +6,7 @@ import { useAuthStore } from '../stores/authStore.js';
 import { usePlanStore } from '../stores/planStore.js';
 import { useScheduleStore } from '../stores/scheduleStore.js';
 import { useToast } from '../shared/ui/Toast.jsx';
+import { TableSkeleton } from '../shared/ui/Skeleton.jsx';
 
 const timeStr = (sec) => (sec?.schedule ?? []).map((s) => `${s.day}.${s.time}`).join(', ');
 const COURSE_CODE_PATTERN = /^[A-Z]{2,5}\s*-?\s*\d{2,4}[A-Z]?$/i;
@@ -355,11 +356,7 @@ export default function HomePage() {
       {/* 3. Full Program Curriculum Across All Semesters */}
       <div ref={curriculumSectionRef}>
         {loadingCurriculum && !curriculum ? (
-          <section className="card">
-            <div className="card-body">
-              <span className="t-meta">Loading program curriculum…</span>
-            </div>
-          </section>
+          <TableSkeleton rows={6} columns={6} inCard />
         ) : curriculum ? (
           <Curriculum
             curriculum={curriculum}

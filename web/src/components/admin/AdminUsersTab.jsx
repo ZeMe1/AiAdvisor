@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { api } from '../../api.js';
 import { useToast } from '../../shared/ui/Toast.jsx';
+import { TableSkeleton } from '../../shared/ui/Skeleton.jsx';
 import ConfirmModal from '../../shared/ui/ConfirmModal.jsx';
 
 export default function AdminUsersTab({
@@ -111,7 +112,7 @@ export default function AdminUsersTab({
       <section className="card">
         {loadingUsers ? (
           <div className="card-body">
-            <span className="t-meta">Loading users…</span>
+            <TableSkeleton rows={6} columns={6} />
           </div>
         ) : (
           <div className="tbl-wrap">

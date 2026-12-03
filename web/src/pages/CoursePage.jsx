@@ -9,6 +9,7 @@ import { useAuthStore } from '../stores/authStore.js';
 import { usePlanStore } from '../stores/planStore.js';
 import { useScheduleStore } from '../stores/scheduleStore.js';
 import { useToast } from '../shared/ui/Toast.jsx';
+import { CoursePageSkeleton } from '../shared/ui/Skeleton.jsx';
 
 export default function CoursePage() {
   const { code } = useParams();
@@ -72,13 +73,7 @@ export default function CoursePage() {
   }
 
   if (loadingCourse) {
-    return (
-      <section className="card">
-        <div className="card-body">
-          <span className="t-meta">Loading section info for {code}…</span>
-        </div>
-      </section>
-    );
+    return <CoursePageSkeleton />;
   }
 
   if (courseError || !openCourse) {

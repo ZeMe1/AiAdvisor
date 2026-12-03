@@ -4,6 +4,7 @@ import { api } from '../api.js';
 import { useAuthStore } from '../stores/authStore.js';
 import { usePlanStore } from '../stores/planStore.js';
 import { useToast } from '../shared/ui/Toast.jsx';
+import { DashboardSkeleton } from '../shared/ui/Skeleton.jsx';
 import {
   getRecommendationsCache,
   setRecommendationsCache,
@@ -355,11 +356,7 @@ export default function RecommendationsPage() {
       )}
 
       {loading ? (
-        <section className="card">
-          <div className="card-body">
-            <span className="t-meta">Analyzing your curriculum, prerequisites, and GPA…</span>
-          </div>
-        </section>
+        <DashboardSkeleton kpis={0} showChart={false} rows={6} />
       ) : data?.isProgramDisabled ? (
         <section className="card">
           <div className="card-head">

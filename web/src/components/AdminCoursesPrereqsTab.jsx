@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { api } from '../api.js';
 import { useToast } from '../shared/ui/Toast.jsx';
+import { TableSkeleton } from '../shared/ui/Skeleton.jsx';
 import ConfirmModal from '../shared/ui/ConfirmModal.jsx';
 import { clearRecommendationsCache } from '../shared/recommendationsCache.js';
 
@@ -691,7 +692,9 @@ export default function AdminCoursesPrereqsTab() {
             </div>
 
             {loadingCourses ? (
-              <div className="card-body t-meta">Loading course catalog...</div>
+              <div className="card-body">
+                <TableSkeleton rows={6} columns={5} />
+              </div>
             ) : (
               <div className="tbl-wrap">
                 <table className="tbl">

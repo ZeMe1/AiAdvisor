@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { api } from '../../api.js';
 import { useToast } from '../../shared/ui/Toast.jsx';
+import { TableSkeleton } from '../../shared/ui/Skeleton.jsx';
 import ConfirmModal from '../../shared/ui/ConfirmModal.jsx';
 
 export default function AdminGroupsTab({ users, onOpenGroupReport }) {
@@ -256,7 +257,7 @@ export default function AdminGroupsTab({ users, onOpenGroupReport }) {
       <section className="card">
         {loadingGroups ? (
           <div className="card-body">
-            <span className="t-meta">Loading student groups…</span>
+            <TableSkeleton rows={5} columns={6} />
           </div>
         ) : (
           <div className="tbl-wrap">

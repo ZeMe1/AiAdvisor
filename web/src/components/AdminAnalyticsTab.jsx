@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { api } from '../api.js';
 import { useToast } from '../shared/ui/Toast.jsx';
+import { DashboardSkeleton } from '../shared/ui/Skeleton.jsx';
 
 const PERIOD_OPTIONS = [
   { value: '7d', short: '7d', label: 'Last 7 Days' },
@@ -360,11 +361,7 @@ export default function AdminAnalyticsTab({ onOpenGroupReport }) {
       )}
 
       {loading && !data ? (
-        <div className="card">
-          <div className="card-body t-meta" style={{ textAlign: 'center', padding: 28 }}>
-            Loading aggregated platform analytics...
-          </div>
-        </div>
+        <DashboardSkeleton kpis={4} showChart rows={4} />
       ) : (
         <>
           <div

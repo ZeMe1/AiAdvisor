@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { api } from '../../api.js';
 import { useToast } from '../../shared/ui/Toast.jsx';
+import { DashboardSkeleton } from '../../shared/ui/Skeleton.jsx';
 import ConfirmModal from '../../shared/ui/ConfirmModal.jsx';
 import EnglishDatePicker from '../../shared/ui/EnglishDatePicker.jsx';
 
@@ -168,11 +169,7 @@ export default function AdminGuardrailsTab() {
       )}
 
       {loadingGuardrails && !guardrailConfig ? (
-        <section className="card">
-          <div className="card-body">
-            <span className="t-meta">Loading AI guardrail configuration…</span>
-          </div>
-        </section>
+        <DashboardSkeleton kpis={0} showChart={false} rows={5} />
       ) : (
         <form className="stack-v" onSubmit={handleSaveGuardrailConfig}>
           {/* Card: Topic Filtering & Privacy */}

@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { useAuthStore } from './stores/authStore.js';
 import { ToastProvider } from './shared/ui/Toast.jsx';
 import Navbar from './shared/ui/Navbar.jsx';
+import { AppBootSkeleton, PageFallbackSkeleton } from './shared/ui/Skeleton.jsx';
 
 import Login from './components/Login.jsx';
 import TwoFa from './components/TwoFa.jsx';
@@ -27,7 +28,7 @@ export default function App() {
   }, [checkAuth]);
 
   if (stage === 'boot') {
-    return <div className="boot">Loading…</div>;
+    return <AppBootSkeleton />;
   }
 
   if (stage === 'login') {
@@ -54,15 +55,7 @@ export default function App() {
                 <span>✕</span>
               </div>
             )}
-            <Suspense
-              fallback={
-                <section className="card">
-                  <div className="card-body">
-                    <span className="t-meta">Loading workspace…</span>
-                  </div>
-                </section>
-              }
-            >
+            <Suspense fallback={<PageFallbackSkeleton />}>
               <Routes>
                 <Route path="/" element={<HomePage />} />
                 <Route path="/progress" element={<ProgressPage />} />

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { api } from '../api.js';
 import { useToast } from '../shared/ui/Toast.jsx';
+import { TableSkeleton } from '../shared/ui/Skeleton.jsx';
 import EnglishDatePicker from '../shared/ui/EnglishDatePicker.jsx';
 import ConfirmModal from '../shared/ui/ConfirmModal.jsx';
 
@@ -374,9 +375,7 @@ export default function AdminReportsAuditTab({ initialGroupId = null }) {
           </div>
 
           {loadingPreview ? (
-            <div className="t-meta" style={{ textAlign: 'center', padding: 18 }}>
-              Building group academic summary...
-            </div>
+            <TableSkeleton rows={4} columns={6} />
           ) : reportPreview ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <div className="alert alert-info">

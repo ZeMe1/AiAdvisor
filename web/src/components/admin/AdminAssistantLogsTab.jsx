@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { api } from '../../api.js';
 import { useToast } from '../../shared/ui/Toast.jsx';
+import { DashboardSkeleton } from '../../shared/ui/Skeleton.jsx';
 import ConfirmModal from '../../shared/ui/ConfirmModal.jsx';
 import EnglishDatePicker from '../../shared/ui/EnglishDatePicker.jsx';
 
@@ -307,11 +308,7 @@ export default function AdminAssistantLogsTab() {
 
       {/* Anonymized Conversation Stream */}
       {loadingLogs && !logsData ? (
-        <section className="card">
-          <div className="card-body">
-            <span className="t-meta">Loading anonymized conversation logs…</span>
-          </div>
-        </section>
+        <DashboardSkeleton kpis={0} showChart={false} rows={4} />
       ) : (logsData?.logs || []).length === 0 ? (
         <section className="card">
           <div className="card-body" style={{ textAlign: 'center', padding: 26 }}>

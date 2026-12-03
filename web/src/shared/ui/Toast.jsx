@@ -60,6 +60,7 @@ export function ToastProvider({ children }) {
         {toasts.map((t) => (
           <div
             key={t.id}
+            className="toast-item"
             onClick={() => removeToast(t.id)}
             style={{
               backgroundColor: '#0C2338',

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { api } from '../../api.js';
 import { useToast } from '../../shared/ui/Toast.jsx';
+import { DashboardSkeleton } from '../../shared/ui/Skeleton.jsx';
 import ConfirmModal from '../../shared/ui/ConfirmModal.jsx';
 import { clearRecommendationsCache } from '../../pages/RecommendationsPage.jsx';
 
@@ -171,11 +172,7 @@ export default function AdminRecEngineTab() {
       )}
 
       {loadingRecConfig && !recConfig ? (
-        <section className="card">
-          <div className="card-body">
-            <span className="t-meta">Loading recommendation policy configuration…</span>
-          </div>
-        </section>
+        <DashboardSkeleton kpis={0} showChart={false} rows={5} />
       ) : (
         <div
           style={{

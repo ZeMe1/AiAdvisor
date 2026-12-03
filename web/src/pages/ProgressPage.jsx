@@ -4,6 +4,7 @@ import { api } from '../api.js';
 import { useScheduleStore } from '../stores/scheduleStore.js';
 import { useToast } from '../shared/ui/Toast.jsx';
 import ConfirmModal from '../shared/ui/ConfirmModal.jsx';
+import { DashboardSkeleton } from '../shared/ui/Skeleton.jsx';
 import { clearRecommendationsCache } from '../shared/recommendationsCache.js';
 
 const GRADE_OPTIONS = ['A', 'A-', 'B+', 'B', 'B-', 'C+', 'C', 'C-', 'D+', 'D', 'FX', 'F', 'P'];
@@ -504,11 +505,7 @@ export default function ProgressPage({ initialSection = 'dashboard' }) {
       )}
 
       {loading ? (
-        <section className="card">
-          <div className="card-body">
-            <span className="t-meta">Loading academic progress dashboard…</span>
-          </div>
-        </section>
+        <DashboardSkeleton kpis={4} showChart rows={4} />
       ) : activeView === 'overview' ? (
         <>
           {/* 4 Clean Full-Width KPI Cards */}

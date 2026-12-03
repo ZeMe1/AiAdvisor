@@ -4,6 +4,7 @@ import { api } from '../api.js';
 import { useAuthStore } from '../stores/authStore.js';
 import { useMessagesStore } from '../stores/messagesStore.js';
 import EligibilityBadge from '../shared/ui/EligibilityBadge.jsx';
+import { MessagesSkeleton } from '../shared/ui/Skeleton.jsx';
 
 const QUICK_PROMPTS = [
   'What courses am I eligible for next semester?',
@@ -455,9 +456,7 @@ export default function AiAssistantChat() {
 
           <div className="ai-chat-body">
             {loadingHistory ? (
-              <div className="t-meta" style={{ margin: 'auto', textAlign: 'center' }}>
-                Loading conversation history…
-              </div>
+              <MessagesSkeleton compact />
             ) : messages.length === 0 ? (
               <div className="ai-chat-empty">
                 <div style={{ fontWeight: 600, marginBottom: 4 }}>

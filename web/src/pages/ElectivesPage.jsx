@@ -5,6 +5,7 @@ import { api } from '../api.js';
 import { useAuthStore } from '../stores/authStore.js';
 import { useScheduleStore } from '../stores/scheduleStore.js';
 import { useToast } from '../shared/ui/Toast.jsx';
+import { TableSkeleton } from '../shared/ui/Skeleton.jsx';
 
 export default function ElectivesPage() {
   const { code } = useParams();
@@ -135,9 +136,13 @@ export default function ElectivesPage() {
       <section className="card">
         <div className="card-head">
           <h2 className="t-section">Available Candidate Courses ({list.length})</h2>
-          {busy && <span className="t-meta">Loading course list from portal…</span>}
         </div>
 
+        {busy && list.length === 0 ? (
+          <div className="card-body">
+            <TableSkeleton rows={4} columns={5} />
+          </div>
+        ) : (
         <div className="tbl-wrap">
           <table className="tbl">
             <thead>
@@ -183,6 +188,7 @@ export default function ElectivesPage() {
             </tbody>
           </table>
         </div>
+        )}
       </section>
 
       <Basket me={me} />

@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuthStore } from '../stores/authStore.js';
 import { useToast } from '../shared/ui/Toast.jsx';
+import { PageFallbackSkeleton } from '../shared/ui/Skeleton.jsx';
 
 const AdminUsersTab = lazy(() => import('../components/admin/AdminUsersTab.jsx'));
 const AdminGroupsTab = lazy(() => import('../components/admin/AdminGroupsTab.jsx'));
@@ -99,15 +100,7 @@ export default function AdminPage() {
   }
 
   return (
-    <Suspense
-      fallback={
-        <section className="card">
-          <div className="card-body">
-            <span className="t-meta">Loading console module…</span>
-          </div>
-        </section>
-      }
-    >
+    <Suspense fallback={<PageFallbackSkeleton />}>
       {activeTab === 'users' && (
         <AdminUsersTab
           users={users}

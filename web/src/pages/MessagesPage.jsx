@@ -4,6 +4,7 @@ import { api } from '../api.js';
 import { useAuthStore } from '../stores/authStore.js';
 import { useMessagesStore } from '../stores/messagesStore.js';
 import { useToast } from '../shared/ui/Toast.jsx';
+import { MessagesSkeleton, TableSkeleton, Skeleton } from '../shared/ui/Skeleton.jsx';
 
 function formatDateTime(isoString) {
   if (!isoString) return '';
@@ -256,11 +257,7 @@ function StudentMessagesView() {
             )}
           </div>
         ) : loadingDialog ? (
-          <section className="card">
-            <div className="card-body">
-              <span className="t-meta">Loading advisor conversation…</span>
-            </div>
-          </section>
+          <MessagesSkeleton />
         ) : !dialog?.assigned ? (
           <section className="card">
             <div className="card-head">
@@ -415,7 +412,7 @@ function StudentMessagesView() {
 
           <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             {loadingAnns && !annData ? (
-              <span className="t-meta">Loading announcements…</span>
+              <TableSkeleton rows={3} columns={3} />
             ) : !annData?.group ? (
               <span className="t-meta">
                 Group announcements appear here once you are enrolled in an academic group.
@@ -796,8 +793,10 @@ function AdvisorMessagesView() {
               }}
             >
               {loadingInbox ? (
-                <div className="t-meta" style={{ padding: 14, textAlign: 'center' }}>
-                  Loading assigned students…
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: 6 }}>
+                  <Skeleton width="100%" height={56} radius={8} />
+                  <Skeleton width="100%" height={56} radius={8} />
+                  <Skeleton width="100%" height={56} radius={8} />
                 </div>
               ) : inbox.groups.length === 0 ? (
                 <div className="t-meta" style={{ padding: 14, textAlign: 'center' }}>
@@ -898,8 +897,8 @@ function AdvisorMessagesView() {
                 </div>
               </div>
             ) : loadingThread && !thread ? (
-              <div style={{ margin: 'auto' }} className="t-meta">
-                Loading student thread…
+              <div style={{ padding: 18, width: '100%' }}>
+                <MessagesSkeleton compact />
               </div>
             ) : thread ? (
               <>
@@ -1141,7 +1140,7 @@ function AdvisorMessagesView() {
 
             <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               {loadingGroupAnns ? (
-                <span className="t-meta">Loading group announcements…</span>
+                <TableSkeleton rows={3} columns={3} />
               ) : groupAnns.length === 0 ? (
                 <span className="t-meta">No announcements published for this group yet.</span>
               ) : (

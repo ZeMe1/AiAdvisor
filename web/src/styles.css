@@ -58,6 +58,10 @@
   font-variant-numeric: tabular-nums;
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
 html,
 body {
   margin: 0;
@@ -1593,4 +1597,258 @@ input[type="range"].slider::-moz-range-thumb {
   background: var(--accent-soft);
   border: 1px solid var(--accent-border);
   border-radius: 8px;
+}
+
+/* =========================================================================
+   Shimmer Skeletons & Purposeful Micro-Animations
+   ========================================================================= */
+@keyframes skelShimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+@keyframes pageFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes modalBackdropIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes modalPopIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.965);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes dropdownIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes chatWindowIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes bubbleIn {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes toastSlideIn {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.skel {
+  display: inline-block;
+  flex-shrink: 0;
+  background: linear-gradient(90deg, #E8EEF5 25%, #F5F8FC 50%, #E8EEF5 75%);
+  background-size: 220% 100%;
+  animation: skelShimmer 1.35s ease-in-out infinite;
+}
+
+.skel-dark {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.08) 25%,
+    rgba(255, 255, 255, 0.17) 50%,
+    rgba(255, 255, 255, 0.08) 75%
+  );
+  background-size: 220% 100%;
+}
+
+.skel-table {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+}
+
+.skel-table-head,
+.skel-table-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+}
+
+.skel-table-head {
+  padding: 6px 2px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.skel-table-row {
+  padding: 7px 2px;
+  border-bottom: 1px solid #F1F5F9;
+}
+
+.skel-table-row:last-child {
+  border-bottom: none;
+}
+
+/* Smooth page / tab reveal */
+.stack-v {
+  animation: pageFadeUp 0.19s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Tactile press feedback on interactive buttons, tabs, and nav items */
+.btn,
+.seg-btn,
+.nav-btn,
+.sb-signout-btn,
+.ai-chat-floating-btn {
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease,
+    box-shadow 0.14s ease, transform 0.09s ease;
+}
+
+.btn:not(:disabled):active {
+  transform: scale(0.975);
+}
+
+.seg-btn:active {
+  transform: scale(0.97);
+}
+
+.nav-btn:active {
+  transform: scale(0.985);
+}
+
+.sb-signout-btn:active {
+  transform: scale(0.94);
+}
+
+.ai-chat-floating-btn:hover {
+  transform: translateY(-2px);
+}
+
+.ai-chat-floating-btn:active {
+  transform: translateY(0) scale(0.97);
+}
+
+/* Cards & Roadmap hover polish + gentle stagger */
+.card {
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.roadmap-grid > .card {
+  animation: pageFadeUp 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.roadmap-grid > .card:nth-child(2) { animation-delay: 25ms; }
+.roadmap-grid > .card:nth-child(3) { animation-delay: 50ms; }
+.roadmap-grid > .card:nth-child(4) { animation-delay: 75ms; }
+.roadmap-grid > .card:nth-child(5) { animation-delay: 100ms; }
+.roadmap-grid > .card:nth-child(6) { animation-delay: 125ms; }
+.roadmap-grid > .card:nth-child(7) { animation-delay: 150ms; }
+.roadmap-grid > .card:nth-child(8) { animation-delay: 150ms; }
+
+.roadmap-grid [style*="cursor: pointer"] {
+  transition: border-color 0.15s ease, background-color 0.15s ease,
+    box-shadow 0.15s ease, transform 0.12s ease;
+}
+
+.roadmap-grid [style*="cursor: pointer"]:hover {
+  border-color: var(--accent-border) !important;
+  box-shadow: 0 2px 8px rgba(15, 76, 129, 0.08);
+  transform: translateY(-1px);
+}
+
+.roadmap-grid [style*="cursor: pointer"]:active {
+  transform: translateY(0) scale(0.985);
+}
+
+/* Search dropdown, modals, AI assistant window, chat bubbles, toasts */
+.search-dropdown {
+  animation: dropdownIn 0.14s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.modal-backdrop {
+  backdrop-filter: blur(2px);
+  animation: modalBackdropIn 0.16s ease both;
+}
+
+.modal-card {
+  animation: modalPopIn 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.ai-chat-window {
+  animation: chatWindowIn 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.ai-chat-bubble-row {
+  animation: bubbleIn 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.toast-item {
+  animation: toastSlideIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.toast-item:hover {
+  transform: translateX(-2px);
+}
+
+.tbl tbody tr td {
+  transition: background-color 0.12s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
