@@ -862,8 +862,8 @@ input[type="range"].slider::-moz-range-thumb {
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, 0.38);
-  z-index: 120;
+  background: rgba(15, 23, 42, 0.44);
+  z-index: 200;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1733,9 +1733,10 @@ input[type="range"].slider::-moz-range-thumb {
   border-bottom: none;
 }
 
-/* Smooth page / tab reveal */
-.stack-v {
-  animation: pageFadeUp 0.19s cubic-bezier(0.22, 1, 0.36, 1) both;
+/* Smooth page / tab reveal without creating a transform containing block on .stack-v
+   (keeps position: fixed modals covering 100% of the viewport edge-to-edge) */
+.stack-v > :not(.modal-backdrop) {
+  animation: pageFadeUp 0.19s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 /* Tactile press feedback on interactive buttons, tabs, and nav items */
@@ -1778,7 +1779,7 @@ input[type="range"].slider::-moz-range-thumb {
 }
 
 .roadmap-grid > .card {
-  animation: pageFadeUp 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: pageFadeUp 0.22s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 .roadmap-grid > .card:nth-child(2) { animation-delay: 25ms; }
@@ -1811,11 +1812,11 @@ input[type="range"].slider::-moz-range-thumb {
 
 .modal-backdrop {
   backdrop-filter: blur(2px);
-  animation: modalBackdropIn 0.16s ease both;
+  animation: modalBackdropIn 0.16s ease backwards;
 }
 
 .modal-card {
-  animation: modalPopIn 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: modalPopIn 0.18s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 .ai-chat-window {

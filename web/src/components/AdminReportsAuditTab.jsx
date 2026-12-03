@@ -263,7 +263,6 @@ export default function AdminReportsAuditTab({ initialGroupId = null }) {
   const health = overview?.health || null;
   const posture = overview?.securityPosture || null;
   const retention = overview?.retentionPolicy || null;
-  const releaseNotes = overview?.releaseNotes || null;
 
   return (
     <div className="stack-v">
@@ -656,11 +655,11 @@ export default function AdminReportsAuditTab({ initialGroupId = null }) {
         <div className="card-head">
           <div>
             <h2 className="t-card-title">
-              System Health, Security Hardening &amp; Release Overview
+              System Health &amp; Security Hardening
             </h2>
             <div className="t-meta" style={{ marginTop: 2 }}>
-              Live production diagnostics, OWASP security policy verification, data retention
-              controls, and official release notes.
+              Live production diagnostics, OWASP security policy verification, and data retention
+              controls.
             </div>
           </div>
 
@@ -766,55 +765,6 @@ export default function AdminReportsAuditTab({ initialGroupId = null }) {
                 <div className="t-meta" style={{ marginTop: 6 }}>
                   Private chat ACL + 403 audit · CSV formula injection guard
                 </div>
-              </div>
-            </div>
-          )}
-
-          {releaseNotes && (
-            <div
-              style={{
-                padding: '14px 16px',
-                borderRadius: 8,
-                border: '1px solid var(--border)',
-                background: 'var(--bg-subtle)',
-              }}
-            >
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  flexWrap: 'wrap',
-                  gap: 8,
-                  marginBottom: 10,
-                }}
-              >
-                <strong style={{ fontSize: 14 }}>{releaseNotes.title}</strong>
-                <span className="pill pill-accent">Release Target: {releaseNotes.releasedAt}</span>
-              </div>
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                {(releaseNotes.highlights || []).map((block) => (
-                  <div key={block.sprint}>
-                    <div style={{ fontSize: 12.5, fontWeight: 600, marginBottom: 4 }}>
-                      {block.sprint}
-                    </div>
-                    <ul
-                      style={{
-                        margin: 0,
-                        paddingLeft: 18,
-                        fontSize: 12.5,
-                        color: 'var(--text-secondary)',
-                      }}
-                    >
-                      {(block.items || []).map((line, idx) => (
-                        <li key={idx} style={{ marginBottom: 2 }}>
-                          {line}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ))}
               </div>
             </div>
           )}

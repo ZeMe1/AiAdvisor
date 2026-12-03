@@ -190,7 +190,7 @@ test.describe('Administrator Role & RBAC End-to-End Acceptance (BDD)', () => {
         await expect(auditCard.locator('tbody tr').first()).toBeVisible();
 
         const healthCard = page.locator('section.card', {
-          has: page.locator('h2', { hasText: 'System Health, Security Hardening & Release Overview' }),
+          has: page.locator('h2', { hasText: 'System Health & Security Hardening' }),
         });
         await healthCard.scrollIntoViewIfNeeded();
         await expect(healthCard.getByText('Healthy', { exact: true })).toBeVisible();

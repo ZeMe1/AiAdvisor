@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { api } from '../../api.js';
 import { useToast } from '../../shared/ui/Toast.jsx';
 import { TableSkeleton } from '../../shared/ui/Skeleton.jsx';
+import ModalPortal from '../../shared/ui/ModalPortal.jsx';
 import ConfirmModal from '../../shared/ui/ConfirmModal.jsx';
 import { clearRecommendationsCache } from '../../pages/RecommendationsPage.jsx';
 
@@ -460,6 +461,7 @@ export default function AdminCurriculumsTab({ users }) {
 
       {/* Modal: Import & Preview Curriculum */}
       {showImportModal && (
+        <ModalPortal>
         <div
           className="modal-backdrop"
           onClick={() => !savingCurriculum && setShowImportModal(false)}
@@ -639,10 +641,12 @@ export default function AdminCurriculumsTab({ users }) {
             </div>
           </div>
         </div>
+        </ModalPortal>
       )}
 
       {/* Modal: View Curriculum Structure */}
       {viewCurriculum && (
+        <ModalPortal>
         <div className="modal-backdrop" onClick={() => setViewCurriculum(null)}>
           <div
             className="modal-card modal-card-lg"
@@ -741,10 +745,12 @@ export default function AdminCurriculumsTab({ users }) {
             </div>
           </div>
         </div>
+        </ModalPortal>
       )}
 
       {/* Modal: Assign Students to Curriculum */}
       {selectedCurriculumForStudents && (
+        <ModalPortal>
         <div
           className="modal-backdrop"
           onClick={() => setSelectedCurriculumForStudents(null)}
@@ -911,6 +917,7 @@ export default function AdminCurriculumsTab({ users }) {
             </div>
           </div>
         </div>
+        </ModalPortal>
       )}
 
       <ConfirmModal

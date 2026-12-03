@@ -4,6 +4,7 @@ import { useAuthStore } from '../stores/authStore.js';
 import { useScheduleStore } from '../stores/scheduleStore.js';
 import { api } from '../api.js';
 import EligibilityBadge from '../shared/ui/EligibilityBadge.jsx';
+import ModalPortal from '../shared/ui/ModalPortal.jsx';
 
 export default function RoadmapPage() {
   const navigate = useNavigate();
@@ -403,6 +404,7 @@ export default function RoadmapPage() {
 
       {/* Course Details Modal */}
       {selectedCourse && (
+        <ModalPortal>
         <div className="modal-backdrop" onClick={closeModal}>
           <div className="modal-card" onClick={(e) => e.stopPropagation()}>
             <div
@@ -581,6 +583,7 @@ export default function RoadmapPage() {
             </div>
           </div>
         </div>
+        </ModalPortal>
       )}
     </div>
   );

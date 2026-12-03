@@ -135,7 +135,8 @@ test.describe('Student Role End-to-End Acceptance (BDD)', () => {
         await expect(modal).toContainText('CSS 105');
         await expect(modal).toContainText('Completed with grade');
         await expect(modal.getByRole('button', { name: /Open Course Sections/i })).toHaveCount(0);
-        await captureEvidence(page, testInfo, 'US15-roadmap-passed-modal');
+        await page.waitForTimeout(220);
+        await captureEvidence(page, testInfo, 'US15-roadmap-passed-modal', { fullPage: false });
         await modal.getByRole('button', { name: 'Close', exact: true }).click();
         await expect(modal).toBeHidden();
       }

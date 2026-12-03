@@ -5,6 +5,7 @@ import { useAuthStore } from '../stores/authStore.js';
 import { useMessagesStore } from '../stores/messagesStore.js';
 import { useToast } from '../shared/ui/Toast.jsx';
 import { MessagesSkeleton, TableSkeleton, Skeleton } from '../shared/ui/Skeleton.jsx';
+import ModalPortal from '../shared/ui/ModalPortal.jsx';
 
 function formatDateTime(isoString) {
   if (!isoString) return '';
@@ -1207,6 +1208,7 @@ function AdvisorMessagesView() {
 
       {/* Read-Only Academic Snapshot Modal (US27) */}
       {showSnapshotModal && thread && activeSnap && (
+        <ModalPortal>
         <div className="modal-backdrop" onClick={() => setShowSnapshotModal(false)}>
           <div className="modal-card modal-card-lg" onClick={(e) => e.stopPropagation()}>
             <div
@@ -1291,6 +1293,7 @@ function AdvisorMessagesView() {
             </div>
           </div>
         </div>
+        </ModalPortal>
       )}
     </div>
   );

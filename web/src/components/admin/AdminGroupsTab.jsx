@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { api } from '../../api.js';
 import { useToast } from '../../shared/ui/Toast.jsx';
 import { TableSkeleton } from '../../shared/ui/Skeleton.jsx';
+import ModalPortal from '../../shared/ui/ModalPortal.jsx';
 import ConfirmModal from '../../shared/ui/ConfirmModal.jsx';
 
 export default function AdminGroupsTab({ users, onOpenGroupReport }) {
@@ -348,6 +349,7 @@ export default function AdminGroupsTab({ users, onOpenGroupReport }) {
 
       {/* Modal: Create Academic Group */}
       {showCreateModal && (
+        <ModalPortal>
         <div className="modal-backdrop" onClick={() => !creatingGroup && setShowCreateModal(false)}>
           <div
             className="modal-card"
@@ -438,10 +440,12 @@ export default function AdminGroupsTab({ users, onOpenGroupReport }) {
             </form>
           </div>
         </div>
+        </ModalPortal>
       )}
 
       {/* Modal: Manage Group Students */}
       {selectedGroup && (
+        <ModalPortal>
         <div className="modal-backdrop" onClick={() => setSelectedGroup(null)}>
           <div
             className="modal-card"
@@ -624,6 +628,7 @@ export default function AdminGroupsTab({ users, onOpenGroupReport }) {
             </div>
           </div>
         </div>
+        </ModalPortal>
       )}
 
       <ConfirmModal
