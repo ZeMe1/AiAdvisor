@@ -6,3 +6,5 @@ web/dist/
 .env.*
 .idea/
 .vercel/
+playwright-report/
+test-results/

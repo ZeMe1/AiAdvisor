@@ -243,6 +243,11 @@ export const api = {
     return j('/api/auth/logout', { method: 'POST' });
   },
 
+  demoLogin: (role) => {
+    pending2faBridgeToken = null;
+    return j('/api/demo/login', post({ role }));
+  },
+
   me: async (refresh = false) => {
     if (refresh) {
       const synced = await syncMeViaBridge().catch(() => null);

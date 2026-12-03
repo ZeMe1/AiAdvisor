@@ -2,6 +2,16 @@
 dumps/
 .idea/
 .vercel/
+.gemini/
 web/node_modules/
 node_modules/
+test/
+e2e/
+playwright-report/
+test-results/
+tools/
+scripts/
+AI_rules.md
+UserStoryPM.xlsx
+UI_DESIGN_PROTOTYPE.html
 *.log

@@ -15,7 +15,6 @@ describe('US21: Open the AI Assistant Chat', () => {
 
   beforeEach(async () => {
     delete process.env.GEMINI_API_KEY;
-    delete process.env.GROQ_API_KEY;
     delete process.env.OPENAI_API_KEY;
     await chatRepository.clearMessages(studentA);
     await chatRepository.clearMessages(studentB);
@@ -107,7 +106,6 @@ describe('US22: Answer Questions about the Curriculum (RAG + Student Context)', 
 
   beforeEach(async () => {
     delete process.env.GEMINI_API_KEY;
-    delete process.env.GROQ_API_KEY;
     delete process.env.OPENAI_API_KEY;
     await chatRepository.clearMessages(studentEligible);
     await chatRepository.clearMessages(studentMissing);
@@ -216,11 +214,45 @@ describe('US22: Answer Questions about the Curriculum (RAG + Student Context)', 
     expect(res.assistantMessage.links.some((l) => l.code === 'CS 201')).toBe(true);
     expect(res.assistantMessage.links.some((l) => l.code === 'FAKE 999')).toBe(false);
 
+    // Simulate Gemini response with thought part + fenced JSON
+    fetchSpy.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        candidates: [
+          {
+            content: {
+              parts: [
+                { thought: true, text: 'Internal reasoning checking prerequisites...' },
+                {
+                  text: '```json\n' + JSON.stringify({
+                    reply: 'You passed CS 101, so CS 201 is unlocked.',
+                    courseCodes: ['CS 201'],
+                    pages: ['/roadmap'],
+                  }) + '\n```',
+                },
+              ],
+            },
+          },
+        ],
+      }),
+    });
+    const thoughtRes = await chatService.sendMessage(studentEligible, 'Can I take CS 201?');
+    expect(thoughtRes.assistantMessage.content).toContain('CS 201 is unlocked');
+    expect(thoughtRes.assistantMessage.links.some((l) => l.code === 'CS 201')).toBe(true);
+
     // Simulate API failure -> falls back seamlessly to grounded local RAG
     fetchSpy.mockRejectedValueOnce(new Error('Network timeout'));
     const fallbackRes = await chatService.sendMessage(studentEligible, 'Can I take CS 201?');
     expect(fallbackRes.assistantMessage.content).toContain('CS 201');
     expect(fallbackRes.assistantMessage.links.some((l) => l.code === 'CS 201')).toBe(true);
+
+    // Confirm Groq fallback is removed (GROQ_API_KEY alone triggers zero external fetch calls)
+    delete process.env.GEMINI_API_KEY;
+    process.env.GROQ_API_KEY = 'gsk_unused_removed';
+    const callsBeforeGroq = fetchSpy.mock.calls.length;
+    await chatService.sendMessage(studentEligible, 'Can I take CS 201?');
+    expect(fetchSpy.mock.calls.length).toBe(callsBeforeGroq);
+    delete process.env.GROQ_API_KEY;
   });
 
   it('reads current basket_schedule and DB course_catalog descriptions dynamically', async () => {
@@ -336,7 +368,6 @@ describe('US23: Act on Assistant Suggestions inside the Chat', () => {
 
   beforeEach(async () => {
     delete process.env.GEMINI_API_KEY;
-    delete process.env.GROQ_API_KEY;
     delete process.env.OPENAI_API_KEY;
     vi.spyOn(recommendationConfigRepository, 'getActiveConfig').mockResolvedValue({
       version: 1,

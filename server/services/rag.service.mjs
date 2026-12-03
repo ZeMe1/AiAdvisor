@@ -617,14 +617,13 @@ export class RagService {
   }
 
   /**
-   * Calls Gemini / OpenAI / Groq API when an API key is configured, strictly grounded on studentContext.
+   * Calls Google Gemini API (or optional OpenAI-compatible API) when an API key is configured, strictly grounded on studentContext.
    */
   async callExternalLlm({ query, history = [], studentContext, retrieval }) {
     const geminiKey = process.env.GEMINI_API_KEY?.trim();
-    const groqKey = process.env.GROQ_API_KEY?.trim();
     const openaiKey = process.env.OPENAI_API_KEY?.trim();
 
-    if (!geminiKey && !groqKey && !openaiKey) {
+    if (!geminiKey && !openaiKey) {
       return null;
     }
 
@@ -717,7 +716,7 @@ ${JSON.stringify({
             const res = await fetch(url, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
-              signal: AbortSignal.timeout(10000),
+              signal: AbortSignal.timeout(15000),
               body: JSON.stringify({
                 systemInstruction: { parts: [{ text: systemInstruction }] },
                 contents,
@@ -730,12 +729,18 @@ ${JSON.stringify({
 
             if (res.ok) {
               const data = await res.json();
-              rawJsonText = data?.candidates?.[0]?.content?.parts?.[0]?.text || null;
+              const parts = data?.candidates?.[0]?.content?.parts || [];
+              const answerText = parts
+                .filter((p) => !p?.thought && typeof p?.text === 'string')
+                .map((p) => p.text)
+                .join('')
+                .trim();
+              rawJsonText = answerText || parts[0]?.text || null;
               lastErr = null;
               break;
             }
             lastErr = new Error(`Gemini HTTP ${res.status} (${model})`);
-            if (![404, 429, 503].includes(res.status)) {
+            if (![404, 429, 500, 502, 503, 504].includes(res.status)) {
               throw lastErr;
             }
           } catch (err) {
@@ -748,16 +753,14 @@ ${JSON.stringify({
         }
         if (lastErr) throw lastErr;
       } else {
-        const isGroq = Boolean(groqKey);
-        const apiKey = groqKey || openaiKey;
-        const baseUrl = process.env.OPENAI_BASE_URL || (isGroq ? 'https://api.groq.com/openai/v1' : 'https://api.openai.com/v1');
-        const model = process.env.AI_MODEL || (isGroq ? 'llama-3.3-70b-versatile' : 'gpt-4o-mini');
+        const baseUrl = process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1';
+        const model = process.env.AI_MODEL || 'gpt-4o-mini';
 
         const res = await fetch(`${baseUrl}/chat/completions`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            Authorization: `Bearer ${apiKey}`,
+            Authorization: `Bearer ${openaiKey}`,
           },
           signal: AbortSignal.timeout(20000),
           body: JSON.stringify({
@@ -780,7 +783,12 @@ ${JSON.stringify({
       }
 
       if (!rawJsonText) return null;
-      const parsed = JSON.parse(rawJsonText);
+      const cleanedJson = rawJsonText
+        .trim()
+        .replace(/^```(?:json)?\s*/i, '')
+        .replace(/\s*```$/, '')
+        .trim();
+      const parsed = JSON.parse(cleanedJson);
       if (!parsed?.reply || typeof parsed.reply !== 'string') return null;
 
       const reasonMap = new Map();

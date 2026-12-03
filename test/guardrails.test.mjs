@@ -63,7 +63,6 @@ describe('US24: Guardrails of the AI Assistant', () => {
 
   beforeEach(async () => {
     delete process.env.GEMINI_API_KEY;
-    delete process.env.GROQ_API_KEY;
     delete process.env.OPENAI_API_KEY;
     guardrailConfigRepository.clearCache();
     await guardrailConfigRepository.resetToDefault('TestSetup');

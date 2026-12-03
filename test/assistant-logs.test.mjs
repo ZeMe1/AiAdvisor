@@ -86,7 +86,6 @@ describe('US25: Review Assistant Conversation Logs', () => {
 
   beforeEach(async () => {
     delete process.env.GEMINI_API_KEY;
-    delete process.env.GROQ_API_KEY;
     delete process.env.OPENAI_API_KEY;
     await chatRepository.clearMessages(studentCS);
     await chatRepository.clearMessages(studentIS);
@@ -230,11 +229,11 @@ describe('US25: Review Assistant Conversation Logs', () => {
   });
 
   it('Retention Job: deletes conversations older than 1 academic year (365 days) while keeping recent logs', async () => {
+    await chatService.sendMessage(studentCS, 'Recent question about roadmap');
+
     const expiredDate = new Date(Date.now() - 400 * 24 * 60 * 60 * 1000).toISOString();
     await chatRepository.addMessage(studentCS, 'user', 'Question from 400 days ago', { createdAt: expiredDate });
     await chatRepository.addMessage(studentCS, 'assistant', 'Answer from 400 days ago', { createdAt: expiredDate });
-
-    await chatService.sendMessage(studentCS, 'Recent question about roadmap');
 
     const purgeRes = await request(app)
       .post('/api/admin/assistant-logs/purge')

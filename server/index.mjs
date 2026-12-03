@@ -11,6 +11,7 @@ import { securityHeadersMiddleware } from './middlewares/security.middleware.mjs
 import { errorHandler } from './middlewares/error.middleware.mjs';
 
 import authRoutes from './routes/auth.routes.mjs';
+import demoRoutes from './routes/demo.routes.mjs';
 import scheduleRoutes from './routes/schedule.routes.mjs';
 import userRoutes from './routes/user.routes.mjs';
 import adminRoutes from './routes/admin.routes.mjs';
@@ -52,6 +53,7 @@ app.get('/api/health', async (_req, res, next) => {
   }
 });
 app.use('/api/auth', authRoutes);
+app.use('/api/demo', demoRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api', scheduleRoutes);
 app.use('/api', userRoutes);
