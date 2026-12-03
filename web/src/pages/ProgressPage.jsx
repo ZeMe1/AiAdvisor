@@ -4,7 +4,7 @@ import { api } from '../api.js';
 import { useScheduleStore } from '../stores/scheduleStore.js';
 import { useToast } from '../shared/ui/Toast.jsx';
 import ConfirmModal from '../shared/ui/ConfirmModal.jsx';
-import { clearRecommendationsCache } from './RecommendationsPage.jsx';
+import { clearRecommendationsCache } from '../shared/recommendationsCache.js';
 
 const GRADE_OPTIONS = ['A', 'A-', 'B+', 'B', 'B-', 'C+', 'C', 'C-', 'D+', 'D', 'FX', 'F', 'P'];
 const SEMESTER_OPTIONS = Array.from({ length: 12 }, (_, idx) => idx + 1);

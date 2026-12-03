@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { api } from '../api.js';
 import { useToast } from '../shared/ui/Toast.jsx';
 import EnglishDatePicker from '../shared/ui/EnglishDatePicker.jsx';
@@ -118,17 +118,24 @@ export default function AdminReportsAuditTab({ initialGroupId = null }) {
     }
   }, [toast]);
 
+  const previewReqIdRef = useRef(0);
+
   const loadPreviewForGroup = useCallback(
     async (gid, sem = semesterFilter) => {
       if (!gid) return;
+      const reqId = ++previewReqIdRef.current;
       try {
         setLoadingPreview(true);
         const res = await api.adminPreviewGroupReport(gid, sem || 'current');
+        if (reqId !== previewReqIdRef.current) return;
         setReportPreview(res);
       } catch (err) {
+        if (reqId !== previewReqIdRef.current) return;
         toast.error('Failed to preview group report: ' + (err?.message || 'Unknown error'));
       } finally {
-        setLoadingPreview(false);
+        if (reqId === previewReqIdRef.current) {
+          setLoadingPreview(false);
+        }
       }
     },
     [semesterFilter, toast]

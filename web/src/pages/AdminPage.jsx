@@ -1,18 +1,18 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, lazy, Suspense } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuthStore } from '../stores/authStore.js';
 import { useToast } from '../shared/ui/Toast.jsx';
 
-import AdminUsersTab from '../components/admin/AdminUsersTab.jsx';
-import AdminGroupsTab from '../components/admin/AdminGroupsTab.jsx';
-import AdminCurriculumsTab from '../components/admin/AdminCurriculumsTab.jsx';
-import AdminCoursesPrereqsTab from '../components/AdminCoursesPrereqsTab.jsx';
-import AdminRecEngineTab from '../components/admin/AdminRecEngineTab.jsx';
-import AdminGuardrailsTab from '../components/admin/AdminGuardrailsTab.jsx';
-import AdminAssistantLogsTab from '../components/admin/AdminAssistantLogsTab.jsx';
-import AdminAnalyticsTab from '../components/AdminAnalyticsTab.jsx';
-import AdminReportsAuditTab from '../components/AdminReportsAuditTab.jsx';
+const AdminUsersTab = lazy(() => import('../components/admin/AdminUsersTab.jsx'));
+const AdminGroupsTab = lazy(() => import('../components/admin/AdminGroupsTab.jsx'));
+const AdminCurriculumsTab = lazy(() => import('../components/admin/AdminCurriculumsTab.jsx'));
+const AdminCoursesPrereqsTab = lazy(() => import('../components/AdminCoursesPrereqsTab.jsx'));
+const AdminRecEngineTab = lazy(() => import('../components/admin/AdminRecEngineTab.jsx'));
+const AdminGuardrailsTab = lazy(() => import('../components/admin/AdminGuardrailsTab.jsx'));
+const AdminAssistantLogsTab = lazy(() => import('../components/admin/AdminAssistantLogsTab.jsx'));
+const AdminAnalyticsTab = lazy(() => import('../components/AdminAnalyticsTab.jsx'));
+const AdminReportsAuditTab = lazy(() => import('../components/AdminReportsAuditTab.jsx'));
 
 const VALID_TABS = new Set([
   'users',
@@ -99,7 +99,15 @@ export default function AdminPage() {
   }
 
   return (
-    <>
+    <Suspense
+      fallback={
+        <section className="card">
+          <div className="card-body">
+            <span className="t-meta">Loading console module…</span>
+          </div>
+        </section>
+      }
+    >
       {activeTab === 'users' && (
         <AdminUsersTab
           users={users}
@@ -130,6 +138,6 @@ export default function AdminPage() {
       {activeTab === 'reports' && (
         <AdminReportsAuditTab initialGroupId={preselectedReportGroupId} />
       )}
-    </>
+    </Suspense>
   );
 }

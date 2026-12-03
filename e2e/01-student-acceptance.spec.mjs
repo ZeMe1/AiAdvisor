@@ -11,6 +11,18 @@ test.describe('Student Role End-to-End Acceptance (BDD)', () => {
       await loginAsDemo(page, 'Student');
       await expect(page.locator('h1.t-page')).toHaveText('Courses & Schedule Planner');
       await expect(page.getByText('CSS 215').first()).toBeVisible();
+
+      // Verify live curriculum filter by course title without crashing to 404
+      const searchInput = page.getByLabel('Filter courses by code, title, or semester');
+      await searchInput.fill('Database');
+      const dropdown = page.getByRole('listbox', { name: 'Matching courses' });
+      await expect(dropdown).toContainText('CSS 305');
+      await searchInput.press('Enter');
+      await expect(page.locator('h1.t-page')).toHaveText('Courses & Schedule Planner');
+      await expect(page.getByText('Filtered by "Database"')).toBeVisible();
+      await page.getByRole('button', { name: 'Clear search' }).click();
+      await expect(page.getByText('Filtered by "Database"')).toBeHidden();
+
       await captureEvidence(page, testInfo, 'US01-08-student-schedule-home');
     });
 

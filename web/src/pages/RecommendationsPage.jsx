@@ -4,15 +4,13 @@ import { api } from '../api.js';
 import { useAuthStore } from '../stores/authStore.js';
 import { usePlanStore } from '../stores/planStore.js';
 import { useToast } from '../shared/ui/Toast.jsx';
+import {
+  getRecommendationsCache,
+  setRecommendationsCache,
+  clearRecommendationsCache,
+} from '../shared/recommendationsCache.js';
 
-// Client-side cache for zero-latency page loading (stale-while-revalidate)
-let globalRecCache = null;
-let globalRecCacheUser = null;
-
-export function clearRecommendationsCache() {
-  globalRecCache = null;
-  globalRecCacheUser = null;
-}
+export { clearRecommendationsCache };
 
 export default function RecommendationsPage() {
   const navigate = useNavigate();
@@ -21,10 +19,11 @@ export default function RecommendationsPage() {
   const { plan } = usePlanStore();
 
   const currentUsername = profile?.username || me?.user?.username || me?.username;
-  const hasCachedData = globalRecCache && globalRecCacheUser === currentUsername;
+  const cachedData = getRecommendationsCache(currentUsername);
+  const hasCachedData = Boolean(cachedData);
 
   const [loading, setLoading] = useState(!hasCachedData);
-  const [data, setData] = useState(hasCachedData ? globalRecCache : null);
+  const [data, setData] = useState(hasCachedData ? cachedData : null);
   const [filterType, setFilterType] = useState('all');
   const [sortBy, setSortBy] = useState('score');
   const [search, setSearch] = useState('');
@@ -82,8 +81,7 @@ export default function RecommendationsPage() {
     api.recommendations()
       .then((res) => {
         if (mounted) {
-          globalRecCache = res;
-          globalRecCacheUser = currentUsername;
+          setRecommendationsCache(currentUsername, res);
           setData(res);
           setLoading(false);
         }
@@ -237,7 +235,7 @@ export default function RecommendationsPage() {
     };
 
     setData(optimisticData);
-    globalRecCache = optimisticData;
+    setRecommendationsCache(currentUsername, optimisticData);
 
     const displayName = course.name || course.code;
     if (targetVal === null) {
@@ -257,7 +255,7 @@ export default function RecommendationsPage() {
           .recommendations()
           .then((fresh) => {
             setData(fresh);
-            globalRecCache = fresh;
+            setRecommendationsCache(currentUsername, fresh);
           })
           .catch(console.error);
       });

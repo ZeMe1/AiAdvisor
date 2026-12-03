@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { api } from '../api.js';
 import { useToast } from '../shared/ui/Toast.jsx';
 import ConfirmModal from '../shared/ui/ConfirmModal.jsx';
-import { clearRecommendationsCache } from '../pages/RecommendationsPage.jsx';
+import { clearRecommendationsCache } from '../shared/recommendationsCache.js';
 
 const MIN_GRADE_OPTIONS = ['A', 'A-', 'B+', 'B', 'B-', 'C+', 'C', 'C-', 'D+', 'D'];
 
