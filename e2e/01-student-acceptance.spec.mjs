@@ -8,6 +8,14 @@ test.describe('Student Role End-to-End Acceptance (BDD)', () => {
     test.setTimeout(150000);
 
     await Given('the student signs in via One-Click Student Demo Access (US1, US2)', async () => {
+      await page.context().clearCookies();
+      await page.goto('/');
+      await expect(page.getByRole('heading', { name: 'Sign in to AiAdvisor' })).toBeVisible();
+      await expect(page.getByLabel('Student ID')).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Show password' })).toBeVisible();
+      await page.waitForTimeout(260);
+      await captureEvidence(page, testInfo, 'US00-login-screen', { fullPage: false });
+
       await loginAsDemo(page, 'Student');
       await expect(page.locator('h1.t-page')).toHaveText('Courses & Schedule Planner');
       await expect(page.getByText('CSS 215').first()).toBeVisible();
