@@ -364,8 +364,38 @@ function buildDemoStudentMe(persona, gpa = 3.45) {
   };
 }
 
-function buildDemoSectionsCatalog() {
+function normalizeDemoSection(courseCode, sec) {
+  let quota = 30;
+  let enrolled = 18;
+  if (typeof sec.quota === 'string' && sec.quota.includes('/')) {
+    const [enr, cap] = sec.quota.split('/').map((n) => Number(n.trim()));
+    if (Number.isFinite(enr)) enrolled = enr;
+    if (Number.isFinite(cap)) quota = cap;
+  } else {
+    if (Number.isFinite(Number(sec.quota))) quota = Number(sec.quota);
+    if (Number.isFinite(Number(sec.enrolled))) enrolled = Number(sec.enrolled);
+  }
+  const reserved = Number(sec.reserved) || 0;
+  const seatsLeft = Math.max(0, quota - enrolled - reserved);
   return {
+    ...sec,
+    courseCode,
+    year: 2026,
+    term: 1,
+    message: sec.message || '',
+    quota,
+    enrolled,
+    reserved,
+    seatsLeft,
+    isAvailable: sec.isAvailable !== undefined ? Boolean(sec.isAvailable) : seatsLeft > 0,
+    isScheduled: true,
+    practiceIds: Array.isArray(sec.practiceIds) ? sec.practiceIds : [],
+    labIds: Array.isArray(sec.labIds) ? sec.labIds : [],
+  };
+}
+
+function buildDemoSectionsCatalog() {
+  const rawCatalog = {
     'CSS 215': {
       course: {
         raw: 'CSS 215 - Data Structures & Algorithms [ 2 + 1 ] / 5 ects',
@@ -617,6 +647,17 @@ function buildDemoSectionsCatalog() {
       lab: [],
     },
   };
+
+  const normalized = {};
+  for (const [code, payload] of Object.entries(rawCatalog)) {
+    normalized[code] = {
+      ...payload,
+      theory: (payload.theory || []).map((s) => normalizeDemoSection(code, s)),
+      practice: (payload.practice || []).map((s) => normalizeDemoSection(code, s)),
+      lab: (payload.lab || []).map((s) => normalizeDemoSection(code, s)),
+    };
+  }
+  return normalized;
 }
 
 export class DemoAccountsService {

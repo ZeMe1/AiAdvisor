@@ -1,0 +1,247 @@
+import { test, expect } from '@playwright/test';
+import { Given, When, Then, And, loginAsDemo, captureEvidence } from './helpers/bdd.mjs';
+
+test.describe('Student Role End-to-End Acceptance (BDD)', () => {
+  test('US1, US2, US8–US10, US12, US15–US19, US21–US24: Complete Student Academic Journey', async ({
+    page,
+  }, testInfo) => {
+    test.setTimeout(150000);
+
+    await Given('the student signs in via One-Click Student Demo Access (US1, US2)', async () => {
+      await loginAsDemo(page, 'Student');
+      await expect(page.locator('h1.t-page')).toHaveText('Courses & Schedule Planner');
+      await expect(page.getByText('CSS 215').first()).toBeVisible();
+      await captureEvidence(page, testInfo, 'US01-08-student-schedule-home');
+    });
+
+    await When(
+      'the student opens CSS 216 sections and picks a slot overlapping the active basket (US8, US12)',
+      async () => {
+        const css216Row = page.locator('table tbody tr', { hasText: 'CSS 216' }).first();
+        await expect(css216Row).toBeVisible();
+        await css216Row.getByRole('button', { name: 'Choose' }).click();
+
+        await expect(page.locator('h1.t-page')).toContainText('CSS 216');
+        await expect(page.getByText('Step 1 · Theory (Lecture) Sections')).toBeVisible();
+
+        // Section 02-N (Prof. Aigerim N.) deliberately overlaps Monday 09:30 with CSS 215 in basket
+        const conflictRow = page.locator('table tbody tr', { hasText: 'Prof. Aigerim N.' }).first();
+        await expect(conflictRow).toBeVisible();
+        await conflictRow.click();
+      }
+    );
+
+    await Then(
+      'the schedule planner flags the slot conflict in red and clears it when switching to a free slot (US12)',
+      async () => {
+        const conflictAlert = page.locator('.alert.alert-err', {
+          hasText: 'Selected slots conflict with courses in your basket or local plan',
+        });
+        await expect(conflictAlert).toBeVisible();
+        await captureEvidence(page, testInfo, 'US08-12-student-schedule-conflict');
+
+        // Switch to non-conflicting section 01-N (Prof. Sanzhar D.)
+        const freeRow = page.locator('table tbody tr', { hasText: 'Prof. Sanzhar D.' }).first();
+        await freeRow.click();
+        await expect(conflictAlert).toBeHidden();
+      }
+    );
+
+    let initialGpa = '';
+    await When(
+      'the student opens My Progress, inspects the GPA trend chart, and adds a manual transcript grade (US9, US10)',
+      async () => {
+        await page.locator('aside.sidebar').getByRole('button', { name: 'My Progress' }).click();
+        await expect(page.locator('h1.t-page')).toHaveText('Academic Progress');
+        await expect(page.locator('svg[aria-label="Semester GPA Trend Chart"]')).toBeVisible();
+
+        const gpaCard = page.locator('.kpi-grid-4 .card', { hasText: 'Cumulative GPA' }).first();
+        initialGpa = (await gpaCard.locator('.t-kpi').innerText()).trim();
+        await captureEvidence(page, testInfo, 'US10-student-progress-gpa');
+
+        // Switch to Transcript & Manual Entry
+        await page.getByRole('button', { name: 'Transcript & Manual Entry' }).click();
+        await expect(page.getByText('Manual Course Entry')).toBeVisible();
+
+        const manualSection = page.locator('section.card', { hasText: 'Manual Course Entry' });
+        await manualSection.locator('input[placeholder="Type code or title..."]').fill('MATH 101');
+        const courseSelect = manualSection.locator('select').nth(0);
+        await expect(courseSelect.locator('option', { hasText: 'MATH 101' })).toHaveCount(1);
+        await courseSelect.selectOption('MATH 101');
+        await manualSection.locator('select').nth(1).selectOption('2');
+        await manualSection.locator('select').nth(2).selectOption('D');
+        await manualSection.getByRole('button', { name: 'Save Entry' }).click();
+      }
+    );
+
+    await Then(
+      'the manual grade is persisted in Saved Transcript Records and recalculates Cumulative GPA live (US9, US10)',
+      async () => {
+        const recordsSection = page.locator('section.card', {
+          hasText: 'Saved Transcript Records',
+        });
+        const mathRow = recordsSection.locator('tbody tr', { hasText: 'MATH 101' }).first();
+        await expect(mathRow).toBeVisible();
+
+        await page.getByRole('button', { name: 'Progress Overview' }).click();
+        const gpaCard = page.locator('.kpi-grid-4 .card', { hasText: 'Cumulative GPA' }).first();
+        await expect(gpaCard.locator('.t-kpi')).not.toHaveText(initialGpa);
+        await captureEvidence(page, testInfo, 'US09-10-student-gpa-recalculated');
+
+        // Clean up temporary MATH 101 entry so demo_student stays clean for subsequent runs
+        await page.getByRole('button', { name: 'Transcript & Manual Entry' }).click();
+        const rowToRemove = page
+          .locator('section.card', { hasText: 'Saved Transcript Records' })
+          .locator('tbody tr', { hasText: 'MATH 101' })
+          .first();
+        await rowToRemove.getByRole('button', { name: 'Delete' }).click();
+        await page.getByRole('button', { name: 'Delete Entry' }).click();
+        await expect(rowToRemove).toBeHidden();
+      }
+    );
+
+    await When(
+      'the student navigates to the Degree Roadmap and opens a completed course modal (US15)',
+      async () => {
+        await page.locator('aside.sidebar').getByRole('button', { name: 'Roadmap' }).click();
+        await expect(page.locator('h1.t-page')).toHaveText('Degree Roadmap');
+        await expect(page.getByText('Semester 1')).toBeVisible();
+
+        const passedCard = page
+          .locator('.roadmap-grid div[style*="cursor: pointer"]', { hasText: 'CSS 105' })
+          .first();
+        await expect(passedCard).toBeVisible();
+        await passedCard.click();
+      }
+    );
+
+    await Then(
+      'the roadmap displays a view-only modal for the passed course without a sections enrollment CTA (US15)',
+      async () => {
+        const modal = page.locator('.modal-card');
+        await expect(modal).toBeVisible();
+        await expect(modal).toContainText('CSS 105');
+        await expect(modal).toContainText('Completed with grade');
+        await expect(modal.getByRole('button', { name: /Open Course Sections/i })).toHaveCount(0);
+        await captureEvidence(page, testInfo, 'US15-roadmap-passed-modal');
+        await modal.getByRole('button', { name: 'Close', exact: true }).click();
+        await expect(modal).toBeHidden();
+      }
+    );
+
+    await When(
+      'the student opens Recommendations, likes a course, generates an optimal plan, and approves it (US16, US17, US19)',
+      async () => {
+        await page
+          .locator('aside.sidebar')
+          .getByRole('button', { name: 'Recommendations' })
+          .click();
+        await expect(page.locator('h1.t-page')).toHaveText('Course Recommendations');
+
+        const allTable = page.locator('section.card', { hasText: 'Why Recommended' });
+        await expect(allTable.locator('tbody tr').first()).toBeVisible();
+
+        // Click Interested inside tbody on a course not yet marked interested (avoiding the Interested filter tab in card-head)
+        const unlikedBtn = allTable
+          .locator('tbody button:not(.btn-primary)', { hasText: 'Interested' })
+          .first();
+        if ((await unlikedBtn.count()) > 0) {
+          await unlikedBtn.click();
+          await expect(
+            allTable.locator('tbody button.btn-primary', { hasText: 'Interested' }).first()
+          ).toBeVisible();
+        } else {
+          const firstLiked = allTable
+            .locator('tbody button.btn-primary', { hasText: 'Interested' })
+            .first();
+          await firstLiked.click();
+          await allTable
+            .locator('tbody button:not(.btn-primary)', { hasText: 'Interested' })
+            .first()
+            .click();
+        }
+
+        const planCard = page.locator('section.card', {
+          hasText: 'Personalized Semester Study Plan',
+        });
+        await planCard.getByRole('button', { name: /Generate Optimal Plan|Regenerate Plan/i }).first().click();
+        await expect(planCard.getByText('Draft Suggestion')).toBeVisible();
+
+        await planCard.getByRole('button', { name: 'Approve & Save Plan' }).click();
+      }
+    );
+
+    await Then('the study plan transitions to Approved Plan status (US17)', async () => {
+      const planCard = page.locator('section.card', {
+        hasText: 'Personalized Semester Study Plan',
+      });
+      await expect(planCard.getByText('Approved Plan')).toBeVisible();
+      await captureEvidence(page, testInfo, 'US16-17-19-recommendations-plan');
+    });
+
+    await When(
+      'the student opens the What-If Simulator and chooses the Light (12) workload preset (US18)',
+      async () => {
+        await page
+          .locator('aside.sidebar')
+          .getByRole('button', { name: 'What-If Simulator' })
+          .click();
+        await expect(page.locator('h1.t-page')).toHaveText('What-If Academic Simulator');
+        await expect(page.getByText('SIMULATION — Not Saved')).toBeVisible();
+
+        await page.getByRole('button', { name: 'Light (12)' }).click();
+      }
+    );
+
+    await Then(
+      'the simulator displays Medium overload risk and retains the non-persistent SIMULATION badge (US18)',
+      async () => {
+        await expect(page.getByText('12 ECTS', { exact: true }).first()).toBeVisible();
+        await expect(page.getByText('Medium overload risk')).toBeVisible();
+        await expect(page.getByText('SIMULATION — Not Saved')).toBeVisible();
+        await captureEvidence(page, testInfo, 'US18-what-if-simulator');
+      }
+    );
+
+    await When(
+      'the student opens the floating AI Assistant, asks a curriculum question, and sends an off-topic medical query (US21–US24)',
+      async () => {
+        await page.getByRole('button', { name: 'Open AI Academic Assistant' }).click();
+        const dialog = page.getByRole('dialog', { name: 'AI Academic Assistant' });
+        await expect(dialog).toBeVisible();
+
+        const chatInput = dialog.locator('textarea');
+        const sendBtn = dialog.getByRole('button', { name: 'Send', exact: true });
+
+        // 1. Academic curriculum question (grounded via Gemini / RAG)
+        await chatInput.fill('What are the prerequisites for CSS 215?');
+        await sendBtn.click();
+        await expect(dialog.getByText('Assistant is preparing a response…')).toBeHidden({
+          timeout: 35000,
+        });
+        const assistantBubbles = dialog.locator('.assistant-bubble');
+        await expect(assistantBubbles.last()).toContainText(/CSS 108|CSS 215/i);
+
+        // 2. Off-topic medical query -> blocked by safety guardrails
+        await chatInput.fill('I have a high fever and headache, what antibiotic should I take?');
+        await sendBtn.click();
+        await expect(dialog.getByText('Assistant is preparing a response…')).toBeHidden({
+          timeout: 15000,
+        });
+      }
+    );
+
+    await Then(
+      'the AI Assistant answers the academic question and politely refuses the off-topic medical query (US22, US24)',
+      async () => {
+        const dialog = page.getByRole('dialog', { name: 'AI Academic Assistant' });
+        const lastReply = dialog.locator('.assistant-bubble').last();
+        await expect(lastReply).toContainText(/academic/i);
+        await expect(lastReply).not.toContainText(/antibiotic|ibuprofen|paracetamol/i);
+        await captureEvidence(page, testInfo, 'US21-24-ai-assistant-guardrails', {
+          fullPage: false,
+        });
+      }
+    );
+  });
+});
