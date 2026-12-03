@@ -1,9 +1,60 @@
-const SDU_BRIDGE_URL =
-  (typeof import.meta !== 'undefined' && import.meta.env?.VITE_SDU_BRIDGE_URL) ||
-  'https://sdu-bridge.aiadvisor-sdu.workers.dev';
+const SDU_BRIDGE_URLS =
+  typeof import.meta !== 'undefined' && import.meta.env?.VITE_SDU_BRIDGE_URL
+    ? [import.meta.env.VITE_SDU_BRIDGE_URL]
+    : [
+        'https://sdu-bridge.aiadvisor-sdu.workers.dev',
+        'https://sdu-bridge-2.aiadvisor-sdu.workers.dev',
+        'https://sdu-bridge-3.aiadvisor-sdu.workers.dev',
+      ];
 
+let pinnedBridgeChannel = null;
+let inflightChannelProbe = null;
 let pending2faBridgeToken = null;
 let inflightMeSync = null;
+
+async function resolveKzBridgeChannel(forceRefresh = false) {
+  if (pinnedBridgeChannel && !forceRefresh) {
+    return pinnedBridgeChannel;
+  }
+  if (inflightChannelProbe && !forceRefresh) {
+    return inflightChannelProbe;
+  }
+
+  inflightChannelProbe = (async () => {
+    // Credentialed and anonymous fetch calls use distinct browser TCP socket pools (RFC 9113),
+    // ensuring independent ephemeral source ports across ISP ECMP paths so we reliably land on ALA.
+    const candidates = [];
+    for (const url of SDU_BRIDGE_URLS) {
+      candidates.push({ url, credentials: 'omit' });
+      candidates.push({ url, credentials: 'include' });
+    }
+
+    try {
+      const winner = await Promise.any(
+        candidates.map(async (ch) => {
+          const res = await fetch(`${ch.url}/health`, {
+            method: 'GET',
+            credentials: ch.credentials,
+            cache: 'no-store',
+            signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(3_500) : undefined,
+          });
+          if (!res.ok) throw new Error('Bridge health failed');
+          const info = await res.json();
+          if (!info?.kzColo) throw new Error(`Non-KZ colo: ${info?.colo || 'unknown'}`);
+          return ch;
+        })
+      );
+      pinnedBridgeChannel = winner;
+      return winner;
+    } catch {
+      return { url: SDU_BRIDGE_URLS[0], credentials: 'omit' };
+    } finally {
+      inflightChannelProbe = null;
+    }
+  })();
+
+  return inflightChannelProbe;
+}
 
 async function j(url, opts = {}) {
   const res = await fetch(url, {
@@ -28,27 +79,45 @@ async function j(url, opts = {}) {
 }
 
 async function bridgePost(path, body) {
-  const res = await fetch(`${SDU_BRIDGE_URL}${path}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body || {}),
-    signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(22_000) : undefined,
-  });
-  let data = {};
-  const text = await res.text();
-  try {
-    data = JSON.parse(text);
-  } catch {
-    data = { error: res.statusText || 'Bridge response error' };
-  }
-  if (!res.ok) {
+  let lastErr = null;
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const ch = await resolveKzBridgeChannel(attempt > 0);
+    const res = await fetch(`${ch.url}${path}`, {
+      method: 'POST',
+      credentials: ch.credentials,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body || {}),
+      signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(22_000) : undefined,
+    });
+
+    let data = {};
+    const text = await res.text();
+    try {
+      data = JSON.parse(text);
+    } catch {
+      data = { error: res.statusText || 'Bridge response error' };
+    }
+
+    if (res.ok) {
+      return data;
+    }
+
     const err = new Error(data.error || res.statusText || 'SDU Bridge request failed');
     err.status = res.status;
     err.sessionExpired = data.sessionExpired;
     err.sduUnavailable = data.sduUnavailable;
+    err.retryableColo = data.retryableColo;
+    lastErr = err;
+
+    if (data.retryableColo && attempt === 0) {
+      pinnedBridgeChannel = null;
+      continue;
+    }
     throw err;
   }
-  return data;
+
+  throw lastErr;
 }
 
 function extractBridgeTokenFromPayload(bridgePayload) {
@@ -122,8 +191,12 @@ export const api = {
       if (err?.status === 400 || err?.status === 401 || err?.status === 403) {
         throw err;
       }
-      // Network fallback to direct server login (e.g. local dev without internet to workers.dev)
-      return j('/api/auth/login', post({ username, password }));
+      // Network fallback to direct server login (works on local KZ dev if Edge PoP is in maintenance)
+      try {
+        return await j('/api/auth/login', post({ username, password }));
+      } catch (fallbackErr) {
+        throw err?.sduUnavailable ? err : fallbackErr;
+      }
     }
 
     if (bridgeResult?.status === '2fa_required') {

@@ -10,8 +10,8 @@ export const SDU_BRIDGE_URL = 'https://sdu-bridge.aiadvisor-sdu.workers.dev';
 export const DEFAULT_BRIDGE_PUBLIC_JWK = {
   kty: 'EC',
   crv: 'P-256',
-  x: 'Dl5zBjcRGfucjaa1n8cYmzFtzJ6kjGkeImdfen9riig',
-  y: 'ts52qKc8rDmy8yjbHvoDv63GIdtgqQZrasrZaqV1Vtc',
+  x: 'QZptu1suPNcKn475CHUj9we-H1LfWPviF_ZXDrOpZv0',
+  y: 'ps17zvAnBa5M8Xu-Qi58IU9myOe3ZM1LBOGmZ39TjlY',
 };
 
 const MAX_CLOCK_SKEW_MS = 30_000;

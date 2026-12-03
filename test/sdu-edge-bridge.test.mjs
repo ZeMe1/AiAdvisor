@@ -1,9 +1,16 @@
 import crypto from 'node:crypto';
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import request from 'supertest';
+
+const mockSocketConnect = vi.fn();
+vi.mock('cloudflare:sockets', () => ({
+  connect: (...args) => mockSocketConnect(...args),
+}));
+
 import { app } from '../server/index.mjs';
 import { initDb, pool } from '../server/db.mjs';
 import { resetAuthRateLimiter } from '../server/middlewares/rate-limit.middleware.mjs';
+import sduBridgeWorker from '../cloudflare/sdu-bridge/src/worker.mjs';
 
 function toBase64Url(buf) {
   return Buffer.from(buf)
@@ -342,5 +349,132 @@ describe('Cloudflare Edge SDU Bridge — ECDSA P-256 Verification & End-to-End S
     const meRes = await request(app).get('/api/me').set('Cookie', cookie);
     expect(meRes.status).toBe(200);
     expect(meRes.body.user?.username).toBe(stu2fa);
+  });
+
+  it('worker.mjs: enforces instant non-KZ colo guard (503) and executes cloudflare:sockets 302 login on ALA', async () => {
+    resetAuthRateLimiter();
+    const privJwk = await crypto.webcrypto.subtle.exportKey('jwk', kp.privateKey);
+    const workerEnv = {
+      BRIDGE_PRIVATE_JWK: JSON.stringify(privJwk),
+      BRIDGE_VAULT_SECRET: 'a'.repeat(64),
+    };
+
+    // 1. Non-KZ colo (e.g. WAW) must immediately return 503 retryableColo without opening a socket
+    mockSocketConnect.mockClear();
+    const wawReq = new Request('https://sdu-bridge.aiadvisor-sdu.workers.dev/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: 'https://ai-advisor-olive.vercel.app' },
+      body: JSON.stringify({ username: stu2fa, password: 'any_password' }),
+    });
+    Object.defineProperty(wawReq, 'cf', { value: { colo: 'WAW', country: 'KZ' } });
+
+    const wawRes = await sduBridgeWorker.fetch(wawReq, workerEnv);
+    expect(wawRes.status).toBe(503);
+    const wawBody = await wawRes.json();
+    expect(wawBody.retryableColo).toBe(true);
+    expect(wawBody.sduUnavailable).toBe(true);
+    expect(mockSocketConnect).not.toHaveBeenCalled();
+
+    // 2. ALA colo: raw HTTP/1.1 TLS socket transport handles GET /, POST /loginAuth.php -> 302 verification.php
+    const capturedRequests = [];
+    mockSocketConnect.mockImplementation(() => {
+      let rawWritten = '';
+      let streamController = null;
+      const readable = new ReadableStream({
+        start(controller) {
+          streamController = controller;
+        },
+      });
+      const writable = new WritableStream({
+        write(chunk) {
+          rawWritten += Buffer.from(chunk).toString('utf8');
+          capturedRequests.push(rawWritten);
+          let httpResp;
+          if (rawWritten.startsWith('GET / ')) {
+            httpResp = [
+              'HTTP/1.1 200 OK',
+              'Set-Cookie: PHPSESSID=init_sess_01; path=/',
+              'Content-Length: 2',
+              'Connection: close',
+              '',
+              'OK',
+            ].join('\r\n');
+          } else if (rawWritten.startsWith('POST /loginAuth.php ')) {
+            if (rawWritten.includes('valid_sdu_pass')) {
+              httpResp = [
+                'HTTP/1.1 302 Found',
+                'Set-Cookie: PHPSESSID=auth_sess_02; path=/',
+                'Location: verification.php',
+                'Content-Length: 0',
+                'Connection: close',
+                '',
+                '',
+              ].join('\r\n');
+            } else {
+              httpResp = [
+                'HTTP/1.1 200 OK',
+                'Content-Type: text/html; charset=UTF-8',
+                'Transfer-Encoding: chunked',
+                'Connection: close',
+                '',
+                '15',
+                '<title>Login</title>\n',
+                '0',
+                '',
+                '',
+              ].join('\r\n');
+            }
+          } else {
+            httpResp = [
+              'HTTP/1.1 200 OK',
+              'Content-Length: 10',
+              'Connection: close',
+              '',
+              'Enter code',
+            ].join('\r\n');
+          }
+          streamController.enqueue(new Uint8Array(Buffer.from(httpResp, 'utf8')));
+          streamController.close();
+        },
+      });
+      return {
+        opened: Promise.resolve({ remoteAddress: '92.47.198.154' }),
+        writable,
+        readable,
+        close: () => Promise.resolve(),
+      };
+    });
+
+    // Wrong password -> 401
+    const badReq = new Request('https://sdu-bridge.aiadvisor-sdu.workers.dev/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: 'https://ai-advisor-olive.vercel.app' },
+      body: JSON.stringify({ username: stu2fa, password: 'wrong_password' }),
+    });
+    Object.defineProperty(badReq, 'cf', { value: { colo: 'ALA', country: 'KZ' } });
+    const badRes = await sduBridgeWorker.fetch(badReq, workerEnv);
+    expect(badRes.status).toBe(401);
+
+    // Valid password -> 200 2fa_required + signed ECDSA P-256 envelope accepted by Express /api/auth/login
+    const okReq = new Request('https://sdu-bridge.aiadvisor-sdu.workers.dev/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: 'https://ai-advisor-olive.vercel.app' },
+      body: JSON.stringify({ username: stu2fa, password: 'valid_sdu_pass' }),
+    });
+    Object.defineProperty(okReq, 'cf', { value: { colo: 'ALA', country: 'KZ' } });
+    const okRes = await sduBridgeWorker.fetch(okReq, workerEnv);
+    expect(okRes.status).toBe(200);
+    expect(okRes.headers.get('access-control-allow-credentials')).toBe('true');
+    const okBody = await okRes.json();
+    expect(okBody.status).toBe('2fa_required');
+
+    const backendRes = await request(app).post('/api/auth/login').send({
+      username: stu2fa,
+      password: '__sdu_bridge_verified__',
+      bridgePayload: okBody.bridgePayload,
+      bridgeSignature: okBody.bridgeSignature,
+    });
+    expect(backendRes.status).toBe(200);
+    expect(backendRes.body.status).toBe('2fa_required');
   });
 });

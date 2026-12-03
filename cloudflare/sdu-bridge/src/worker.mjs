@@ -1,16 +1,23 @@
 /**
  * AiAdvisor — Cloudflare Edge SDU Bridge Worker (executes in colo: ALA, Almaty KZ).
  *
- * Bridges Kazakhstani client browsers directly to https://my.sdu.edu.kz over
- * local Kazakhstan routing (~90ms), encrypts SDU session state with AES-256-GCM,
- * and signs all responses with ECDSA P-256 (SHA-256) so the Vercel backend can
- * verify authenticity without trusting client input.
+ * Uses direct raw TLSv1.3 sockets (`cloudflare:sockets`) to https://my.sdu.edu.kz:443
+ * so requests arrive at Apache/2.4.66 from a clean Kazakhstan IPv4 address without
+ * Cloudflare CDN subrequest headers (`CF-Worker`, `CF-EW-Via`, or IPv6 `CF-Connecting-IP`).
+ * Encrypts SDU session state with AES-256-GCM and signs all responses with ECDSA P-256.
  */
 
-const SDU_BASE = 'https://my.sdu.edu.kz';
+import { connect } from 'cloudflare:sockets';
+
+const SDU_HOST = 'my.sdu.edu.kz';
+const SDU_PORT = 443;
+const SDU_BASE = `https://${SDU_HOST}`;
 const SDU_UA = 'ZeMe/1.0 (SDU schedule planner)';
 const ENVELOPE_TTL_MS = 120_000;
-const REQUEST_TIMEOUT_MS = 9_500;
+const CONNECT_TIMEOUT_MS = 3_800;
+const READ_TIMEOUT_MS = 12_000;
+const MAX_RESPONSE_BYTES = 4 * 1024 * 1024; // 4 MB safety cap
+const KZ_COLOS = new Set(['ALA', 'NQZ', 'AKX']);
 
 const ALLOWED_ORIGIN_PATTERNS = [
   /^https:\/\/ai-advisor[a-z0-9-]*\.vercel\.app$/i,
@@ -25,6 +32,7 @@ function resolveCorsHeaders(request) {
     : 'https://ai-advisor-olive.vercel.app';
   return {
     'Access-Control-Allow-Origin': allowed,
+    'Access-Control-Allow-Credentials': 'true',
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type',
     'Access-Control-Max-Age': '86400',
@@ -131,6 +139,197 @@ async function signEnvelope(env, { action, username, colo, data }) {
   };
 }
 
+function findHeaderSeparator(buf) {
+  for (let i = 0; i <= buf.byteLength - 4; i++) {
+    if (buf[i] === 13 && buf[i + 1] === 10 && buf[i + 2] === 13 && buf[i + 3] === 10) {
+      return i;
+    }
+  }
+  return -1;
+}
+
+function decodeChunkedBytes(buf) {
+  const parts = [];
+  let pos = 0;
+  const len = buf.byteLength;
+  const asciiDecoder = new TextDecoder('latin1');
+
+  while (pos < len) {
+    let lineEnd = -1;
+    for (let i = pos; i < len - 1; i++) {
+      if (buf[i] === 13 && buf[i + 1] === 10) {
+        lineEnd = i;
+        break;
+      }
+    }
+    if (lineEnd === -1) break;
+
+    const sizeHex = asciiDecoder.decode(buf.subarray(pos, lineEnd)).split(';')[0].trim();
+    const chunkSize = parseInt(sizeHex, 16);
+    if (!Number.isFinite(chunkSize) || chunkSize < 0) break;
+
+    pos = lineEnd + 2;
+    if (chunkSize === 0) break;
+
+    const end = Math.min(pos + chunkSize, len);
+    parts.push(buf.subarray(pos, end));
+    pos = end;
+
+    if (pos + 1 < len && buf[pos] === 13 && buf[pos + 1] === 10) {
+      pos += 2;
+    }
+  }
+
+  const total = parts.reduce((sum, p) => sum + p.byteLength, 0);
+  const out = new Uint8Array(total);
+  let offset = 0;
+  for (const p of parts) {
+    out.set(p, offset);
+    offset += p.byteLength;
+  }
+  return out;
+}
+
+function withTimeout(promise, ms, message) {
+  let timeoutId = null;
+  const timeoutPromise = new Promise((_, reject) => {
+    timeoutId = setTimeout(() => reject(new Error(message)), ms);
+  });
+  return Promise.race([promise, timeoutPromise]).finally(() => clearTimeout(timeoutId));
+}
+
+async function rawTlsSduRequest(method, targetPath, { headers = {}, bodyStr = '', timeoutMs = READ_TIMEOUT_MS } = {}) {
+  const sock = connect({ hostname: SDU_HOST, port: SDU_PORT }, { secureTransport: 'on' });
+
+  const ioPromise = (async () => {
+    // Fail fast when the SDU Geo-IP firewall drops the TCP SYN (non-KZ colo)
+    await withTimeout(sock.opened, CONNECT_TIMEOUT_MS, 'TLS connect timeout');
+
+    const encoder = new TextEncoder();
+    const bodyBytes = bodyStr ? encoder.encode(bodyStr) : new Uint8Array(0);
+
+    const reqLines = [
+      `${method} ${targetPath} HTTP/1.1`,
+      `Host: ${SDU_HOST}`,
+      `User-Agent: ${SDU_UA}`,
+      'Accept: text/html,application/json,*/*',
+      'Accept-Encoding: identity',
+    ];
+
+    for (const [k, v] of Object.entries(headers)) {
+      if (v !== undefined && v !== null && v !== '') {
+        reqLines.push(`${k}: ${v}`);
+      }
+    }
+
+    if (method === 'POST' || bodyBytes.byteLength > 0) {
+      reqLines.push(`Content-Length: ${bodyBytes.byteLength}`);
+    }
+    reqLines.push('Connection: close');
+    reqLines.push('', '');
+
+    const headBytes = encoder.encode(reqLines.join('\r\n'));
+    const fullReq = new Uint8Array(headBytes.byteLength + bodyBytes.byteLength);
+    fullReq.set(headBytes, 0);
+    if (bodyBytes.byteLength > 0) {
+      fullReq.set(bodyBytes, headBytes.byteLength);
+    }
+
+    const writer = sock.writable.getWriter();
+    await writer.write(fullReq);
+    writer.releaseLock();
+
+    const reader = sock.readable.getReader();
+    const chunks = [];
+    let totalBytes = 0;
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value && value.byteLength > 0) {
+        chunks.push(value);
+        totalBytes += value.byteLength;
+        if (totalBytes > MAX_RESPONSE_BYTES) {
+          throw new Error('SDU response exceeded maximum buffer size');
+        }
+      }
+    }
+    reader.releaseLock();
+
+    const merged = new Uint8Array(totalBytes);
+    let offset = 0;
+    for (const c of chunks) {
+      merged.set(c, offset);
+      offset += c.byteLength;
+    }
+
+    const sepIdx = findHeaderSeparator(merged);
+    if (sepIdx === -1) {
+      throw new Error('Malformed HTTP response from SDU portal');
+    }
+
+    const rawHeaderText = new TextDecoder('utf-8').decode(merged.subarray(0, sepIdx));
+    const headerLines = rawHeaderText.split('\r\n');
+    const statusLine = headerLines[0] || '';
+    const status = Number(statusLine.split(/\s+/)[1]) || 0;
+
+    const respHeaders = {};
+    const setCookies = [];
+    for (let i = 1; i < headerLines.length; i++) {
+      const line = headerLines[i];
+      const colon = line.indexOf(':');
+      if (colon > 0) {
+        const key = line.slice(0, colon).trim().toLowerCase();
+        const val = line.slice(colon + 1).trim();
+        if (key === 'set-cookie') {
+          setCookies.push(val);
+        } else {
+          respHeaders[key] = val;
+        }
+      }
+    }
+
+    let bodySlice = merged.subarray(sepIdx + 4);
+    if (/chunked/i.test(respHeaders['transfer-encoding'] || '')) {
+      bodySlice = decodeChunkedBytes(bodySlice);
+    } else if (respHeaders['content-length']) {
+      const expectedLen = Number(respHeaders['content-length']);
+      if (Number.isFinite(expectedLen) && expectedLen >= 0 && expectedLen <= bodySlice.byteLength) {
+        bodySlice = bodySlice.subarray(0, expectedLen);
+      }
+    }
+
+    if (/gzip/i.test(respHeaders['content-encoding'] || '') && bodySlice.byteLength > 0) {
+      const ds = new Response(bodySlice).body.pipeThrough(new DecompressionStream('gzip'));
+      const decompressedBuf = await new Response(ds).arrayBuffer();
+      bodySlice = new Uint8Array(decompressedBuf);
+    }
+
+    const text = new TextDecoder('utf-8').decode(bodySlice);
+    return {
+      status,
+      location: respHeaders.location || null,
+      setCookies,
+      text,
+    };
+  })();
+
+  try {
+    return await withTimeout(ioPromise, CONNECT_TIMEOUT_MS + timeoutMs, 'TLS socket timeout');
+  } finally {
+    await sock.close().catch(() => {});
+  }
+}
+
+function normalizeSduPath(pathOrUrl) {
+  if (!pathOrUrl) return '/';
+  if (pathOrUrl.startsWith('http://') || pathOrUrl.startsWith('https://')) {
+    const u = new URL(pathOrUrl);
+    return `${u.pathname}${u.search}`;
+  }
+  return pathOrUrl.startsWith('/') ? pathOrUrl : `/${pathOrUrl}`;
+}
+
 class SduEdgeClient {
   constructor(initialState = {}) {
     this.jar = new Map(Object.entries(initialState.jar || {}));
@@ -165,9 +364,8 @@ class SduEdgeClient {
       .join('; ');
   }
 
-  #absorbCookies(res) {
-    const list = res.headers.getSetCookie ? res.headers.getSetCookie() : [];
-    for (const raw of list) {
+  #absorbSetCookies(setCookies) {
+    for (const raw of setCookies || []) {
       const pair = raw.split(';')[0];
       const idx = pair.indexOf('=');
       if (idx > 0) {
@@ -178,48 +376,41 @@ class SduEdgeClient {
     }
   }
 
-  async req(method, path, { form, referer, xhr, isAuthFlow = false, timeoutMs = REQUEST_TIMEOUT_MS } = {}) {
-    const url = path.startsWith('http')
-      ? path
-      : `${SDU_BASE}${path.startsWith('/') ? path : `/${path}`}`;
-
-    const headers = {
-      'User-Agent': SDU_UA,
-      Accept: 'text/html,application/json,*/*',
-    };
+  async req(method, path, { form, referer, xhr, isAuthFlow = false, timeoutMs = READ_TIMEOUT_MS } = {}) {
+    const targetPath = normalizeSduPath(path);
+    const headers = {};
     const cookieStr = this.#cookieHeader();
     if (cookieStr) headers.Cookie = cookieStr;
     if (form) headers['Content-Type'] = 'application/x-www-form-urlencoded';
     if (referer) headers.Referer = referer;
     if (xhr) headers['X-Requested-With'] = 'XMLHttpRequest';
-    const body = form ? new URLSearchParams(form).toString() : undefined;
+    const bodyStr = form ? new URLSearchParams(form).toString() : '';
 
     let lastErr = null;
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
-        const res = await fetch(url, {
-          method,
+        const res = await rawTlsSduRequest(method, targetPath, {
           headers,
-          body,
-          redirect: 'manual',
-          signal: AbortSignal.timeout(timeoutMs),
+          bodyStr,
+          timeoutMs,
         });
-        const status = res.status;
-        const location = res.headers.get('location');
-        const text = await res.text();
 
         const isUnauthRejection =
           !isAuthFlow &&
-          (status === 302 ||
-            /loginAuth\.php|verification\.php/i.test(location || '') ||
-            text.includes('#!3%6$#@458') ||
-            /name="password"|<title>\s*Login/i.test(text));
+          (res.status === 302 ||
+            /loginAuth\.php|verification\.php/i.test(res.location || '') ||
+            res.text.includes('#!3%6$#@458') ||
+            /name="password"|<title>\s*Login/i.test(res.text));
 
         if (!isUnauthRejection) {
-          this.#absorbCookies(res);
+          this.#absorbSetCookies(res.setCookies);
         }
 
-        return { status, location, text };
+        return {
+          status: res.status,
+          location: res.location,
+          text: res.text,
+        };
       } catch (err) {
         lastErr = err;
         if (attempt === 0) {
@@ -369,7 +560,6 @@ class SduEdgeClient {
   async fetchWarmBundle() {
     const courseRegHtml = await this.fetchCourseRegHtml();
 
-    // Extract trackId from select#selectTrack first option
     const selectMatch = courseRegHtml.match(
       /id=["']selectTrack["'][^>]*>[\s\S]*?<option[^>]*value=["']([^"']+)["']/i
     );
@@ -402,7 +592,6 @@ class SduEdgeClient {
       }
     }
 
-    // Best-effort fetch of approved basket course sections so weekly grid chips appear immediately
     const approvedSections = {};
     if (defaultParams?.pc) {
       const codeMatches = [
@@ -479,7 +668,9 @@ export default {
         {
           ok: true,
           service: 'aiadvisor-sdu-bridge',
+          transport: 'cloudflare:sockets',
           colo,
+          kzColo: KZ_COLOS.has(colo),
           country: request.cf?.country || null,
         },
         200,
@@ -489,6 +680,21 @@ export default {
 
     if (request.method !== 'POST') {
       return jsonResponse({ error: 'Method not allowed' }, 405, corsHeaders);
+    }
+
+    // Instant guard: SDU's Geo-IP firewall drops TCP SYNs from non-Kazakhstan colos (e.g. WAW/HEL/HKG).
+    // Reject immediately in <1ms instead of hanging on a blocked TCP socket so the client can hop to ALA.
+    if (colo && !KZ_COLOS.has(colo)) {
+      return jsonResponse(
+        {
+          error: `SDU portal is temporarily unreachable: your request was routed via Cloudflare ${colo} outside Kazakhstan. Please try again in a few minutes`,
+          sduUnavailable: true,
+          retryableColo: true,
+          colo,
+        },
+        503,
+        corsHeaders
+      );
     }
 
     let body = {};
@@ -662,9 +868,13 @@ export default {
     } catch (err) {
       const status = err.sessionExpired ? 401 : err.sduUnavailable ? 502 : 500;
       console.error(JSON.stringify({ event: 'sdu_bridge_error', path: url.pathname, colo, status, message: err.message }));
+      const message =
+        err.sduUnavailable && !KZ_COLOS.has(colo)
+          ? `SDU portal is temporarily unreachable: your request was routed via Cloudflare ${colo || 'edge'} outside Kazakhstan. Please try again in a few minutes`
+          : err.message || 'Bridge error';
       return jsonResponse(
         {
-          error: err.message || 'Bridge error',
+          error: message,
           ...(err.sessionExpired ? { sessionExpired: true } : {}),
           ...(err.sduUnavailable ? { sduUnavailable: true } : {}),
         },
