@@ -44,6 +44,14 @@ const TEST_CHAT_USERS = [
 
 async function seedChatTestCatalog() {
   await initDb();
+  for (const username of TEST_CHAT_USERS) {
+    await pool.query(
+      `INSERT INTO users (username, display_name, role)
+       VALUES ($1, $1, 'Student')
+       ON CONFLICT (username) DO NOTHING`,
+      [username]
+    );
+  }
   for (const [code, name, ects, description] of TEST_ONLY_COURSES) {
     await curriculumRepository.addCatalogCourse(code, name, ects, description);
   }
@@ -76,6 +84,9 @@ async function cleanupChatTestCatalog() {
     .catch(() => {});
   await pool
     .query('DELETE FROM student_semester_plans WHERE username = ANY($1::text[])', [TEST_CHAT_USERS])
+    .catch(() => {});
+  await pool
+    .query('DELETE FROM users WHERE username = ANY($1::text[])', [TEST_CHAT_USERS])
     .catch(() => {});
   curriculumRepository.clearCatalogCache();
   prerequisiteRepository.clearCache();

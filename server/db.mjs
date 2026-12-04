@@ -2261,6 +2261,106 @@ export async function initDb() {
           SELECT 1 FROM audit_logs WHERE action = 'PREREQUISITE_DELETED' LIMIT 1
         )
         ON CONFLICT (course_code, prereq_code) DO NOTHING;
+
+        -- Relational integrity: ensure physical FOREIGN KEY constraints exist across user & catalog tables
+        DO $$
+        BEGIN
+          IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_group_members_username') THEN
+            ALTER TABLE group_members
+              ADD CONSTRAINT fk_group_members_username
+              FOREIGN KEY (username) REFERENCES users(username) ON UPDATE CASCADE ON DELETE CASCADE;
+          END IF;
+
+          IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_advisor_messages_student') THEN
+            ALTER TABLE advisor_messages
+              ADD CONSTRAINT fk_advisor_messages_student
+              FOREIGN KEY (student_username) REFERENCES users(username) ON UPDATE CASCADE ON DELETE CASCADE;
+          END IF;
+
+          IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_advisor_messages_advisor') THEN
+            ALTER TABLE advisor_messages
+              ADD CONSTRAINT fk_advisor_messages_advisor
+              FOREIGN KEY (advisor_username) REFERENCES users(username) ON UPDATE CASCADE ON DELETE CASCADE;
+          END IF;
+
+          IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_advisor_messages_sender') THEN
+            ALTER TABLE advisor_messages
+              ADD CONSTRAINT fk_advisor_messages_sender
+              FOREIGN KEY (sender_username) REFERENCES users(username) ON UPDATE CASCADE ON DELETE CASCADE;
+          END IF;
+
+          IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_group_announcements_advisor') THEN
+            ALTER TABLE group_announcements
+              ADD CONSTRAINT fk_group_announcements_advisor
+              FOREIGN KEY (advisor_username) REFERENCES users(username) ON UPDATE CASCADE ON DELETE CASCADE;
+          END IF;
+
+          IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_group_announcement_reads_student') THEN
+            ALTER TABLE group_announcement_reads
+              ADD CONSTRAINT fk_group_announcement_reads_student
+              FOREIGN KEY (student_username) REFERENCES users(username) ON UPDATE CASCADE ON DELETE CASCADE;
+          END IF;
+
+          IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_ai_chat_messages_username') THEN
+            ALTER TABLE ai_chat_messages
+              ADD CONSTRAINT fk_ai_chat_messages_username
+              FOREIGN KEY (username) REFERENCES users(username) ON UPDATE CASCADE ON DELETE CASCADE;
+          END IF;
+
+          IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_student_semester_plans_username') THEN
+            ALTER TABLE student_semester_plans
+              ADD CONSTRAINT fk_student_semester_plans_username
+              FOREIGN KEY (username) REFERENCES users(username) ON UPDATE CASCADE ON DELETE CASCADE;
+          END IF;
+
+          IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_student_transcript_uploads_username') THEN
+            ALTER TABLE student_transcript_uploads
+              ADD CONSTRAINT fk_student_transcript_uploads_username
+              FOREIGN KEY (username) REFERENCES users(username) ON UPDATE CASCADE ON DELETE CASCADE;
+          END IF;
+
+          IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_student_transcript_entries_username') THEN
+            ALTER TABLE student_transcript_entries
+              ADD CONSTRAINT fk_student_transcript_entries_username
+              FOREIGN KEY (username) REFERENCES users(username) ON UPDATE CASCADE ON DELETE CASCADE;
+          END IF;
+
+          IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_student_data_cache_username') THEN
+            ALTER TABLE student_data_cache
+              ADD CONSTRAINT fk_student_data_cache_username
+              FOREIGN KEY (username) REFERENCES users(username) ON UPDATE CASCADE ON DELETE CASCADE;
+          END IF;
+
+          IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_user_presence_username') THEN
+            ALTER TABLE user_presence
+              ADD CONSTRAINT fk_user_presence_username
+              FOREIGN KEY (username) REFERENCES users(username) ON UPDATE CASCADE ON DELETE CASCADE;
+          END IF;
+
+          IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_recommendation_feedback_username') THEN
+            ALTER TABLE recommendation_feedback
+              ADD CONSTRAINT fk_recommendation_feedback_username
+              FOREIGN KEY (username) REFERENCES users(username) ON UPDATE CASCADE ON DELETE CASCADE;
+          END IF;
+
+          IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_analytics_events_username') THEN
+            ALTER TABLE analytics_events
+              ADD CONSTRAINT fk_analytics_events_username
+              FOREIGN KEY (username) REFERENCES users(username) ON UPDATE CASCADE ON DELETE CASCADE;
+          END IF;
+
+          IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_prerequisites_course_code') THEN
+            ALTER TABLE prerequisites
+              ADD CONSTRAINT fk_prerequisites_course_code
+              FOREIGN KEY (course_code) REFERENCES course_catalog(code) ON UPDATE CASCADE ON DELETE CASCADE;
+          END IF;
+
+          IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_prerequisites_prereq_code') THEN
+            ALTER TABLE prerequisites
+              ADD CONSTRAINT fk_prerequisites_prereq_code
+              FOREIGN KEY (prereq_code) REFERENCES course_catalog(code) ON UPDATE CASCADE ON DELETE CASCADE;
+          END IF;
+        END $$;
       `);
       console.log('Database initialized with sessions, caching & AI assistant tables.');
     } catch (err) {

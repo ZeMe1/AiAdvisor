@@ -13,10 +13,17 @@ describe('US17: Generate a Personalized Semester Study Plan', () => {
   beforeAll(async () => {
     await initDb();
     await pool.query('DELETE FROM student_semester_plans WHERE username = $1', [TEST_USER]);
+    await pool.query(
+      `INSERT INTO users (username, display_name, role)
+       VALUES ($1, $1, 'Student')
+       ON CONFLICT (username) DO NOTHING`,
+      [TEST_USER]
+    );
   }, 15000);
 
   afterAll(async () => {
     await pool.query('DELETE FROM student_semester_plans WHERE username = $1', [TEST_USER]);
+    await pool.query('DELETE FROM users WHERE username = $1', [TEST_USER]);
     vi.restoreAllMocks();
   }, 15000);
 

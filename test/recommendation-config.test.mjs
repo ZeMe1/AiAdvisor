@@ -17,10 +17,11 @@ describe('US20: Configure the Recommendation Engine', () => {
 
   const cleanup = async () => {
     await pool.query("DELETE FROM sessions WHERE username LIKE 'test_admin_rec%'");
-    await pool.query("DELETE FROM users WHERE username LIKE 'test_admin_rec%'");
     await pool.query("DELETE FROM recommendation_configs WHERE created_by LIKE 'test_admin_rec%'");
+    await pool.query("DELETE FROM recommendation_feedback WHERE username = 'rec_cfg_interest_weight_user'");
     await pool.query("DELETE FROM group_members WHERE username LIKE 'test_norm_student%'");
     await pool.query("DELETE FROM student_groups WHERE name LIKE 'TEST_NORM_%'");
+    await pool.query("DELETE FROM users WHERE username LIKE 'test_admin_rec%' OR username IN ('test_norm_student_cs', 'rec_cfg_interest_weight_user')");
     // Ensure the latest remaining config is marked active
     await pool.query(`
       UPDATE recommendation_configs 
@@ -40,6 +41,15 @@ describe('US20: Configure the Recommendation Engine', () => {
        RETURNING id, username`
     );
     const adminUser = userRows[0];
+
+    for (const studentUsername of ['test_norm_student_cs', 'rec_cfg_interest_weight_user']) {
+      await pool.query(
+        `INSERT INTO users (username, display_name, role)
+         VALUES ($1, $1, 'Student')
+         ON CONFLICT (username) DO NOTHING`,
+        [studentUsername]
+      );
+    }
 
     const sessionId = 'test_session_admin_rec_token';
     await pool.query(

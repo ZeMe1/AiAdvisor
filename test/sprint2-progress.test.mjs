@@ -61,7 +61,7 @@ describe('Sprint 2 — US10: See GPA and Academic Progress (ECTS-Weighted Formul
   });
 
   it('US10 QAT Scenario 1 & Fail Script Check: Calculates cumulative and per-semester GPA strictly weighted by ECTS credits', async () => {
-    // Semester 1: CS 101 (5 ECTS, Grade A = 4.0) + S2PRG 160 (0 ECTS, Grade P)
+    // Semester 1: CSS 105 (5 ECTS, Grade A = 4.0) + S2PRG 160 (0 ECTS, Grade P)
     // Semester 2: S2PRG 102 (2 ECTS, Grade C = 2.0)
     // Weighted GPA = (4.0 * 5 + 2.0 * 2) / (5 + 2) = 24 / 7 = 3.43 (NOT unweighted 3.00!)
     const confRes = await request(app)
@@ -71,7 +71,7 @@ describe('Sprint 2 — US10: See GPA and Academic Progress (ECTS-Weighted Formul
         filename: 'two_semesters.pdf',
         fileType: 'pdf',
         courses: [
-          { code: 'CS 101', grade: 'A', semester: 1 },
+          { code: 'CSS 105', grade: 'A', semester: 1 },
           { code: zeroCreditCourse, grade: 'P', semester: 1 },
           { code: lowCreditCourse, grade: 'C', semester: 2 },
         ],
@@ -152,20 +152,20 @@ describe('Sprint 2 — US10: See GPA and Academic Progress (ECTS-Weighted Formul
   });
 
   it('Retake Grade Replacement: Passing retake in a later semester overrides earlier F in Cumulative GPA while preserving semester history', async () => {
-    // Student fails MATH 101 in Semester 1 (5 ECTS, F = 0.0) -> Cumulative GPA drops: 44 / 17 = 2.59
+    // Student fails MAT 138 in Semester 1 (5 ECTS, F = 0.0) -> Cumulative GPA drops: 44 / 17 = 2.59
     await request(app)
       .post('/api/transcript/manual')
       .set('Cookie', studentCookie)
-      .send({ code: 'MATH 101', grade: 'F', semester: 1 });
+      .send({ code: 'MAT 138', grade: 'F', semester: 1 });
 
     const progAfterFail = await request(app).get('/api/progress').set('Cookie', studentCookie);
     expect(progAfterFail.body.cumulativeGpa).toBe(2.59);
 
-    // Student retakes MATH 101 in Semester 3 and gets A (4.0) -> Cumulative GPA becomes (44 + 20) / 17 = 64 / 17 = 3.76
+    // Student retakes MAT 138 in Semester 3 and gets A (4.0) -> Cumulative GPA becomes (44 + 20) / 17 = 64 / 17 = 3.76
     await request(app)
       .post('/api/transcript/manual')
       .set('Cookie', studentCookie)
-      .send({ code: 'MATH 101', grade: 'A', semester: 3 });
+      .send({ code: 'MAT 138', grade: 'A', semester: 3 });
 
     const progAfterRetake = await request(app).get('/api/progress').set('Cookie', studentCookie);
     expect(progAfterRetake.body.cumulativeGpa).toBe(3.76);

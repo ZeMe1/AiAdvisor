@@ -6,13 +6,32 @@ import { prerequisiteService } from '../server/services/prerequisite.service.mjs
 import { recommendationConfigRepository } from '../server/repositories/recommendation-config.repository.mjs';
 
 describe('US16: Get Personalized Course Recommendations', () => {
+  const TEST_REC_USERS = [
+    'test_student_rec',
+    'test_student_limit',
+    'test_student_retake',
+    'test_student_fb_1',
+    'test_student_fb_2',
+    'test_student_fb_a',
+    'test_student_fb_b',
+  ];
+
   beforeAll(async () => {
     await initDb();
     await pool.query("DELETE FROM recommendation_feedback WHERE username LIKE 'test_%'");
+    for (const username of TEST_REC_USERS) {
+      await pool.query(
+        `INSERT INTO users (username, display_name, role)
+         VALUES ($1, $1, 'Student')
+         ON CONFLICT (username) DO NOTHING`,
+        [username]
+      );
+    }
   }, 15000);
 
   afterAll(async () => {
     await pool.query("DELETE FROM recommendation_feedback WHERE username LIKE 'test_%'");
+    await pool.query('DELETE FROM users WHERE username = ANY($1::text[])', [TEST_REC_USERS]);
   }, 15000);
   it('Scenario 1: Generates ranked course recommendations with reasons and mandatory badges for eligible courses', async () => {
     // Mock student curriculum with completed 2 semesters with GPA 3.20
