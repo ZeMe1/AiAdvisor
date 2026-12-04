@@ -1088,12 +1088,12 @@ ${JSON.stringify({
     // 8. Default academic fallback
     if (lang === 'ru') {
       return {
-        content: `Спасибо за вопрос! Как ваш AI Academic Advisor по программе ${studentContext.program}, я могу подсказать по конкретному коду курса (например, CS 201 или CSS 215), пререквизитам, вашему GPA и учебному плану.`,
+        content: `Спасибо за вопрос! Как ваш AI Academic Advisor по программе ${studentContext.program}, я могу подсказать по конкретному коду курса (например, INF 202 или CSS 215), пререквизитам, вашему GPA и учебному плану.`,
         links: this.validateLinks([], ['/roadmap', '/recommendations'], studentContext),
       };
     }
     return {
-      content: `Thank you for your question! As your AI Academic Advisor for ${studentContext.program}, I can check your eligibility for any course (e.g., CS 201 or CSS 215), explain prerequisites, calculate your GPA, and guide your study schedule.`,
+      content: `Thank you for your question! As your AI Academic Advisor for ${studentContext.program}, I can check your eligibility for any course (e.g., INF 202 or CSS 215), explain prerequisites, calculate your GPA, and guide your study schedule.`,
       links: this.validateLinks([], ['/roadmap', '/recommendations'], studentContext),
     };
   }

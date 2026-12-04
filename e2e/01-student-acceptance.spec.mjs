@@ -24,7 +24,7 @@ test.describe('Student Role End-to-End Acceptance (BDD)', () => {
       const searchInput = page.getByLabel('Filter courses by code, title, or semester');
       await searchInput.fill('Database');
       const dropdown = page.getByRole('listbox', { name: 'Matching courses' });
-      await expect(dropdown).toContainText('CSS 305');
+      await expect(dropdown).toContainText('INF 202');
       await searchInput.press('Enter');
       await expect(page.locator('h1.t-page')).toHaveText('Courses & Schedule Planner');
       await expect(page.getByText('Filtered by "Database"')).toBeVisible();
@@ -35,13 +35,13 @@ test.describe('Student Role End-to-End Acceptance (BDD)', () => {
     });
 
     await When(
-      'the student opens CSS 216 sections and picks a slot overlapping the active basket (US8, US12)',
+      'the student opens INF 202 sections and picks a slot overlapping the active basket (US8, US12)',
       async () => {
-        const css216Row = page.locator('table tbody tr', { hasText: 'CSS 216' }).first();
-        await expect(css216Row).toBeVisible();
-        await css216Row.getByRole('button', { name: 'Choose' }).click();
+        const inf202Row = page.locator('table tbody tr', { hasText: 'INF 202' }).first();
+        await expect(inf202Row).toBeVisible();
+        await inf202Row.getByRole('button', { name: 'Choose' }).click();
 
-        await expect(page.locator('h1.t-page')).toContainText('CSS 216');
+        await expect(page.locator('h1.t-page')).toContainText('INF 202');
         await expect(page.getByText('Step 1 · Theory (Lecture) Sections')).toBeVisible();
 
         // Section 02-N (Prof. Aigerim N.) deliberately overlaps Monday 09:30 with CSS 215 in basket
@@ -68,22 +68,22 @@ test.describe('Student Role End-to-End Acceptance (BDD)', () => {
     );
 
     await When(
-      'the student returns to the curriculum and opens INF 376 whose prerequisite CSS 215 is still in progress (US11)',
+      'the student returns to the curriculum and opens INF 203 whose prerequisite CSS 215 is still in progress (US11)',
       async () => {
         await page.getByRole('button', { name: '← Back to courses' }).click();
         await expect(page.locator('h1.t-page')).toHaveText('Courses & Schedule Planner');
 
-        const inf376Row = page.locator('table tbody tr', { hasText: 'INF 376' }).first();
-        await expect(inf376Row).toBeVisible();
-        await expect(inf376Row).toContainText('Not eligible (1)');
-        await inf376Row.getByRole('button', { name: 'Choose' }).click();
+        const inf203Row = page.locator('table tbody tr', { hasText: 'INF 203' }).first();
+        await expect(inf203Row).toBeVisible();
+        await expect(inf203Row).toContainText('Not eligible (1)');
+        await inf203Row.getByRole('button', { name: 'Choose' }).click();
 
-        await expect(page.locator('h1.t-page')).toContainText('INF 376');
+        await expect(page.locator('h1.t-page')).toContainText('INF 203');
       }
     );
 
     await Then(
-      'automatic prerequisite checking flags INF 376 as Not eligible, lists missing CSS 215, and disables enrollment (US11)',
+      'automatic prerequisite checking flags INF 203 as Not eligible, lists missing CSS 215, and disables enrollment (US11)',
       async () => {
         await expect(
           page.getByText('Course is not eligible: prerequisites not satisfied')
@@ -97,6 +97,38 @@ test.describe('Student Role End-to-End Acceptance (BDD)', () => {
         ).toBeVisible();
         await expect(page.getByRole('button', { name: 'Add Course to My Plan' })).toBeDisabled();
         await captureEvidence(page, testInfo, 'US11-student-prerequisite-block');
+      }
+    );
+
+    await When(
+      'the student opens the XXX 3XX Technical Elective group and selects candidate course INF 228 (US8 Electives)',
+      async () => {
+        await page.getByRole('button', { name: '← Back to courses' }).click();
+        await expect(page.locator('h1.t-page')).toHaveText('Courses & Schedule Planner');
+
+        const electiveRow = page.locator('table tbody tr', { hasText: 'XXX 3XX' }).first();
+        await expect(electiveRow).toBeVisible();
+        await electiveRow.getByRole('button', { name: 'Choose' }).click();
+
+        await expect(page.locator('h1.t-page')).toContainText('Elective Group — Technical Elective');
+        const candidatesBody = page.locator('table tbody').first();
+        await expect(candidatesBody).toContainText('INF 228');
+        await expect(candidatesBody).toContainText('UX/UI Design');
+        await expect(candidatesBody).toContainText('INF 369');
+        await expect(candidatesBody).toContainText('INF 391');
+        await captureEvidence(page, testInfo, 'US08-student-elective-selection');
+
+        const inf228Row = page.locator('table tbody tr', { hasText: 'INF 228' }).first();
+        await inf228Row.getByRole('button', { name: 'Choose Sections' }).click();
+      }
+    );
+
+    await Then(
+      'the elective candidate course INF 228 opens its live sections cleanly (US8 Electives)',
+      async () => {
+        await expect(page.locator('h1.t-page')).toContainText('INF 228');
+        await expect(page.locator('h1.t-page')).toContainText('UX/UI Design');
+        await expect(page.getByText('Prof. Amina S.')).toBeVisible();
       }
     );
 
@@ -117,11 +149,11 @@ test.describe('Student Role End-to-End Acceptance (BDD)', () => {
         await expect(page.getByText('Manual Course Entry')).toBeVisible();
 
         const manualSection = page.locator('section.card', { hasText: 'Manual Course Entry' });
-        await manualSection.locator('input[placeholder="Type code or title..."]').fill('MATH 101');
+        await manualSection.locator('input[placeholder="Type code or title..."]').fill('MAT 251');
         const courseSelect = manualSection.locator('select').nth(0);
-        await expect(courseSelect.locator('option', { hasText: 'MATH 101' })).toHaveCount(1);
-        await courseSelect.selectOption('MATH 101');
-        await manualSection.locator('select').nth(1).selectOption('2');
+        await expect(courseSelect.locator('option', { hasText: 'MAT 251' })).toHaveCount(1);
+        await courseSelect.selectOption('MAT 251');
+        await manualSection.locator('select').nth(1).selectOption('4');
         await manualSection.locator('select').nth(2).selectOption('D');
         await manualSection.getByRole('button', { name: 'Save Entry' }).click();
       }
@@ -133,19 +165,19 @@ test.describe('Student Role End-to-End Acceptance (BDD)', () => {
         const recordsSection = page.locator('section.card', {
           hasText: 'Saved Transcript Records',
         });
-        const mathRow = recordsSection.locator('tbody tr', { hasText: 'MATH 101' }).first();
-        await expect(mathRow).toBeVisible();
+        const matRow = recordsSection.locator('tbody tr', { hasText: 'MAT 251' }).first();
+        await expect(matRow).toBeVisible();
 
         await page.getByRole('button', { name: 'Progress Overview' }).click();
         const gpaCard = page.locator('.kpi-grid-4 .card', { hasText: 'Cumulative GPA' }).first();
         await expect(gpaCard.locator('.t-kpi')).not.toHaveText(initialGpa);
         await captureEvidence(page, testInfo, 'US09-10-student-gpa-recalculated');
 
-        // Clean up temporary MATH 101 entry so demo_student stays clean for subsequent runs
+        // Clean up temporary MAT 251 entry so demo_student stays clean for subsequent runs
         await page.getByRole('button', { name: 'Transcript & Manual Entry' }).click();
         const rowToRemove = page
           .locator('section.card', { hasText: 'Saved Transcript Records' })
-          .locator('tbody tr', { hasText: 'MATH 101' })
+          .locator('tbody tr', { hasText: 'MAT 251' })
           .first();
         await rowToRemove.getByRole('button', { name: 'Delete' }).click();
         await page.getByRole('button', { name: 'Delete Entry' }).click();

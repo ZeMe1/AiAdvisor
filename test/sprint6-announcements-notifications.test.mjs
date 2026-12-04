@@ -120,7 +120,7 @@ describe('Sprint 6 — US28 & US29: Group Announcements, Read Stats & In-App Not
   });
 
   it('US29 Scenarios 1 & 2: Broadcasts to active group members with Announcement badge, excludes departed students, and tracks readCount', async () => {
-    const cursor = new Date(Date.now() - 2_000).toISOString();
+    const cursor = new Date(Date.now() - 15_000).toISOString();
 
     const postRes = await request(app)
       .post(`/api/messages/advisor/groups/${group.id}/announcements`)

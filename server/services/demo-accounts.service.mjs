@@ -61,7 +61,7 @@ function buildDemoCurriculum(variant = 'primary') {
   return {
     program: {
       title: '2024-Information Systems (EN)',
-      name: 'Information Systems',
+      name: 'Information Systems (EN)',
       year: 2024,
       track: 'Main Track',
     },
@@ -79,31 +79,40 @@ function buildDemoCurriculum(variant = 'primary') {
             grade: isMidGpa ? 'B' : 'A',
           },
           {
-            code: 'MAT 137',
-            name: 'Mathematics 1',
+            code: 'INF 106',
+            name: 'Information and Communication Technologies',
             hours: { teor: 2, practice: 1 },
             credits: 3,
+            ects: 5,
+            status: 'passed',
+            grade: isHighGpa ? 'A' : isMidGpa ? 'B+' : 'A-',
+          },
+          {
+            code: 'MAT 156',
+            name: 'Discrete Mathematics',
+            hours: { teor: 2, practice: 2 },
+            credits: 4,
             ects: 5,
             status: 'passed',
             grade: isHighGpa ? 'A-' : isMidGpa ? 'B-' : 'B+',
           },
           {
-            code: 'MDE 162',
-            name: 'Academic English 1',
-            hours: { teor: 0, practice: 3 },
-            credits: 2,
-            ects: 3,
-            status: 'passed',
-            grade: 'A',
-          },
-          {
-            code: 'HIST 101',
+            code: 'MDE 171',
             name: 'History of Kazakhstan',
             hours: { teor: 2, practice: 1 },
             credits: 3,
             ects: 5,
             status: 'passed',
             grade: isMidGpa ? 'B+' : 'A-',
+          },
+          {
+            code: 'MDE 291',
+            name: 'Physical Education 1',
+            hours: { teor: 0, practice: 2 },
+            credits: 1,
+            ects: 2,
+            status: 'passed',
+            grade: 'A',
           },
         ],
       },
@@ -112,7 +121,7 @@ function buildDemoCurriculum(variant = 'primary') {
         courses: [
           {
             code: 'CSS 108',
-            name: 'Programming Technologies',
+            name: 'Programming Technologies and Educational Practice',
             hours: { teor: 2, practice: 1 },
             credits: 3,
             ects: 5,
@@ -120,32 +129,40 @@ function buildDemoCurriculum(variant = 'primary') {
             grade: isHighGpa ? 'A' : isMidGpa ? 'B' : 'A-',
           },
           {
-            code: 'MAT 138',
-            name: 'Mathematics 2',
+            code: 'INF 329',
+            name: 'Fundamentals of Information Systems',
+            hours: { teor: 1, practice: 1 },
+            credits: 2,
+            ects: 3,
+            status: 'passed',
+            grade: isMidGpa ? 'B+' : 'A',
+          },
+          {
+            code: 'MAT 137',
+            name: 'Mathematics for Information Systems 1',
             hours: { teor: 2, practice: 1 },
             credits: 3,
             ects: 5,
-            status: variant === 'primary' ? 'failed' : 'passed',
-            grade: variant === 'primary' ? 'F' : isHighGpa ? 'B+' : 'C+',
-            sectionsParams: { dk: 'MAT 138', pc: 'IS', py: '2024', track: DEMO_TRACK_ID, mufSqId: 'demo' },
-          },
-          {
-            code: 'MDE 171',
-            name: 'Academic English 2',
-            hours: { teor: 0, practice: 3 },
-            credits: 2,
-            ects: 3,
             status: 'passed',
-            grade: 'A-',
+            grade: isHighGpa ? 'A-' : isMidGpa ? 'B-' : 'B+',
           },
           {
-            code: 'MDE 291',
-            name: 'Philosophy',
+            code: 'MAT 151',
+            name: 'Linear Algebra',
             hours: { teor: 2, practice: 1 },
-            credits: 2,
-            ects: 3,
+            credits: 3,
+            ects: 5,
             status: 'passed',
-            grade: 'B+',
+            grade: isHighGpa ? 'A-' : 'B+',
+          },
+          {
+            code: 'MDE 292',
+            name: 'Physical Education 2',
+            hours: { teor: 0, practice: 2 },
+            credits: 1,
+            ects: 2,
+            status: 'passed',
+            grade: 'A',
           },
         ],
       },
@@ -154,7 +171,7 @@ function buildDemoCurriculum(variant = 'primary') {
         courses: [
           {
             code: 'CSS 215',
-            name: 'Data Structures & Algorithms',
+            name: 'Introduction to Algorithms',
             hours: { teor: 2, practice: 1 },
             credits: 3,
             ects: 5,
@@ -163,34 +180,53 @@ function buildDemoCurriculum(variant = 'primary') {
             sectionsParams: { dk: 'CSS 215', pc: 'IS', py: '2024', track: DEMO_TRACK_ID, mufSqId: 'demo' },
           },
           {
-            code: 'CSS 280',
-            name: 'Web Development Basics',
+            code: 'CSS 217',
+            name: 'Software Architecture and Design Patterns',
             hours: { teor: 2, practice: 1 },
             credits: 3,
             ects: 5,
             status: 'taken',
             grade: 'IP',
-            sectionsParams: { dk: 'CSS 280', pc: 'IS', py: '2024', track: DEMO_TRACK_ID, mufSqId: 'demo' },
+            sectionsParams: { dk: 'CSS 217', pc: 'IS', py: '2024', track: DEMO_TRACK_ID, mufSqId: 'demo' },
           },
           {
-            code: 'CSS 216',
-            name: 'Mobile Application Development',
+            code: 'MAT 138',
+            name: 'Mathematics for Information Systems 2',
+            hours: { teor: 2, practice: 1 },
+            credits: 3,
+            ects: 5,
+            status: variant === 'primary' ? 'failed' : 'passed',
+            grade: variant === 'primary' ? 'F' : isHighGpa ? 'B+' : 'C+',
+            sectionsParams: { dk: 'MAT 138', pc: 'IS', py: '2024', track: DEMO_TRACK_ID, mufSqId: 'demo' },
+          },
+          {
+            code: 'INF 203',
+            name: 'Information Security',
             hours: { teor: 2, practice: 1 },
             credits: 3,
             ects: 5,
             status: 'not_taken',
             grade: null,
-            sectionsParams: { dk: 'CSS 216', pc: 'IS', py: '2024', track: DEMO_TRACK_ID, mufSqId: 'demo' },
+            sectionsParams: { dk: 'INF 203', pc: 'IS', py: '2024', track: DEMO_TRACK_ID, mufSqId: 'demo' },
           },
           {
-            code: 'MDE 292',
-            name: 'Sociology & Social Science',
+            code: 'CSS 331',
+            name: 'Operating Systems',
             hours: { teor: 2, practice: 1 },
-            credits: 2,
-            ects: 3,
+            credits: 3,
+            ects: 5,
             status: 'not_taken',
             grade: null,
-            sectionsParams: { dk: 'MDE 292', pc: 'IS', py: '2024', track: DEMO_TRACK_ID, mufSqId: 'demo' },
+            sectionsParams: { dk: 'CSS 331', pc: 'IS', py: '2024', track: DEMO_TRACK_ID, mufSqId: 'demo' },
+          },
+          {
+            code: 'MDE 293',
+            name: 'Physical Education 3',
+            hours: { teor: 0, practice: 2 },
+            credits: 1,
+            ects: 2,
+            status: 'not_taken',
+            grade: null,
           },
         ],
       },
@@ -198,34 +234,52 @@ function buildDemoCurriculum(variant = 'primary') {
         no: 4,
         courses: [
           {
-            code: 'CSS 305',
-            name: 'Database Systems',
+            code: 'INF 202',
+            name: 'Database Management Systems 1',
             hours: { teor: 2, practice: 1 },
             credits: 3,
             ects: 5,
             status: 'not_taken',
             grade: null,
-            sectionsParams: { dk: 'CSS 305', pc: 'IS', py: '2024', track: DEMO_TRACK_ID, mufSqId: 'demo' },
+            sectionsParams: { dk: 'INF 202', pc: 'IS', py: '2024', track: DEMO_TRACK_ID, mufSqId: 'demo' },
           },
           {
-            code: 'INF 318',
-            name: 'Computer Networks',
+            code: 'INF 208',
+            name: 'Business in Information Systems',
             hours: { teor: 2, practice: 1 },
             credits: 3,
             ects: 5,
             status: 'not_taken',
             grade: null,
-            sectionsParams: { dk: 'INF 318', pc: 'IS', py: '2024', track: DEMO_TRACK_ID, mufSqId: 'demo' },
+            sectionsParams: { dk: 'INF 208', pc: 'IS', py: '2024', track: DEMO_TRACK_ID, mufSqId: 'demo' },
           },
           {
-            code: 'CSS 311',
-            name: 'Operating Systems',
+            code: 'INF 313',
+            name: 'Computer Networks 1',
             hours: { teor: 2, practice: 1 },
             credits: 3,
             ects: 5,
             status: 'not_taken',
             grade: null,
-            sectionsParams: { dk: 'CSS 311', pc: 'IS', py: '2024', track: DEMO_TRACK_ID, mufSqId: 'demo' },
+            sectionsParams: { dk: 'INF 313', pc: 'IS', py: '2024', track: DEMO_TRACK_ID, mufSqId: 'demo' },
+          },
+          {
+            code: 'MAT 251',
+            name: 'Probability and Mathematical Statistics',
+            hours: { teor: 2, practice: 2 },
+            credits: 4,
+            ects: 5,
+            status: 'not_taken',
+            grade: null,
+          },
+          {
+            code: 'MDE 294',
+            name: 'Physical Education 4',
+            hours: { teor: 0, practice: 2 },
+            credits: 1,
+            ects: 2,
+            status: 'not_taken',
+            grade: null,
           },
         ],
       },
@@ -233,24 +287,62 @@ function buildDemoCurriculum(variant = 'primary') {
         no: 5,
         courses: [
           {
-            code: 'INF 376',
-            name: 'Information Security',
-            hours: { teor: 2, practice: 1 },
-            credits: 3,
-            ects: 5,
+            code: 'CSS 280',
+            name: 'Industrial Practice 1',
+            hours: { teor: 0, practice: 1 },
+            credits: 1,
+            ects: 2,
             status: 'not_taken',
             grade: null,
-            sectionsParams: { dk: 'INF 376', pc: 'IS', py: '2024', track: DEMO_TRACK_ID, mufSqId: 'demo' },
+            sectionsParams: { dk: 'CSS 280', pc: 'IS', py: '2024', track: DEMO_TRACK_ID, mufSqId: 'demo' },
           },
           {
-            code: 'CSS 320',
-            name: 'Software Engineering',
+            code: 'INF 381',
+            name: 'Project Management Information System',
             hours: { teor: 2, practice: 1 },
             credits: 3,
             ects: 5,
             status: 'not_taken',
             grade: null,
-            sectionsParams: { dk: 'CSS 320', pc: 'IS', py: '2024', track: DEMO_TRACK_ID, mufSqId: 'demo' },
+            sectionsParams: { dk: 'INF 381', pc: 'IS', py: '2024', track: DEMO_TRACK_ID, mufSqId: 'demo' },
+          },
+          {
+            code: 'MDE 153',
+            name: 'Module of Social and Political Knowledge (Cultural Studies)',
+            hours: { teor: 1, practice: 0 },
+            credits: 1,
+            ects: 2,
+            status: 'not_taken',
+            grade: null,
+          },
+          {
+            code: 'MDE 154',
+            name: 'Module of Social and Political Knowledge (Psychology)',
+            hours: { teor: 1, practice: 0 },
+            credits: 1,
+            ects: 2,
+            status: 'not_taken',
+            grade: null,
+          },
+          {
+            code: 'XXX 3XX',
+            name: '* [ AE ] Technical Elective (INF 228, INF 369, INF 391)',
+            hours: { teor: 2, practice: 1 },
+            credits: 3,
+            ects: 5,
+            status: 'not_taken',
+            grade: null,
+            isElective: true,
+            type: 'Elective',
+            elective: {
+              mufSqId: 'demo-el-tech',
+              periodNo: 5,
+              groupName: 'Technical Elective',
+              candidateCodes: ['INF 228', 'INF 369', 'INF 391'],
+              codeType: 'R',
+              lgCode: 'EN',
+              type: 'AE',
+            },
           },
         ],
       },
@@ -258,20 +350,26 @@ function buildDemoCurriculum(variant = 'primary') {
         no: 6,
         courses: [
           {
-            code: 'CSS 405',
-            name: 'Artificial Intelligence',
+            code: 'INF 395',
+            name: 'Advanced Project for Information Systems',
             hours: { teor: 2, practice: 1 },
             credits: 3,
             ects: 5,
             status: 'not_taken',
             grade: null,
-            isElective: true,
-            type: 'Elective',
-            sectionsParams: { dk: 'CSS 405', pc: 'IS', py: '2024', track: DEMO_TRACK_ID, mufSqId: 'demo' },
           },
           {
-            code: 'INF 451',
-            name: 'Cloud Computing & DevOps',
+            code: 'MDE 172',
+            name: 'Philosophy',
+            hours: { teor: 2, practice: 1 },
+            credits: 3,
+            ects: 5,
+            status: 'not_taken',
+            grade: null,
+          },
+          {
+            code: 'XXX 16X',
+            name: '* [ NAE ] General Education Elective (MDE 162)',
             hours: { teor: 2, practice: 1 },
             credits: 3,
             ects: 5,
@@ -279,7 +377,15 @@ function buildDemoCurriculum(variant = 'primary') {
             grade: null,
             isElective: true,
             type: 'Elective',
-            sectionsParams: { dk: 'INF 451', pc: 'IS', py: '2024', track: DEMO_TRACK_ID, mufSqId: 'demo' },
+            elective: {
+              mufSqId: 'demo-el-gen',
+              periodNo: 6,
+              groupName: 'General Education Elective',
+              candidateCodes: ['MDE 162'],
+              codeType: 'R',
+              lgCode: 'EN',
+              type: 'NAE',
+            },
           },
         ],
       },
@@ -287,7 +393,7 @@ function buildDemoCurriculum(variant = 'primary') {
   };
 }
 
-function buildDemoStudentMe(persona, gpa = 3.45) {
+function buildDemoStudentMe(persona, gpa = 3.28) {
   return {
     authenticated: true,
     term: DEMO_TERM,
@@ -309,7 +415,7 @@ function buildDemoStudentMe(persona, gpa = 3.45) {
     approved: [
       {
         code: 'CSS 215',
-        name: 'Data Structures & Algorithms',
+        name: 'Introduction to Algorithms',
         credits: 3,
         ects: 5,
         hours: '2 + 1',
@@ -320,8 +426,8 @@ function buildDemoStudentMe(persona, gpa = 3.45) {
         status: 'Approved',
       },
       {
-        code: 'CSS 280',
-        name: 'Web Development Basics',
+        code: 'CSS 217',
+        name: 'Software Architecture and Design Patterns',
         credits: 3,
         ects: 5,
         hours: '2 + 1',
@@ -351,7 +457,7 @@ function buildDemoStudentMe(persona, gpa = 3.45) {
         slots: [{ day: 5, time: '11:30' }],
       },
       {
-        code: 'CSS 280',
+        code: 'CSS 217',
         kind: 'N',
         section: '01-N',
         teacher: 'Prof. Elena M.',
@@ -398,9 +504,9 @@ function buildDemoSectionsCatalog() {
   const rawCatalog = {
     'CSS 215': {
       course: {
-        raw: 'CSS 215 - Data Structures & Algorithms [ 2 + 1 ] / 5 ects',
+        raw: 'CSS 215 - Introduction to Algorithms [ 2 + 1 ] / 5 ects',
         code: 'CSS 215',
-        name: 'Data Structures & Algorithms',
+        name: 'Introduction to Algorithms',
         hours: '2 + 1',
         ects: 5,
       },
@@ -450,35 +556,69 @@ function buildDemoSectionsCatalog() {
       ],
       lab: [],
     },
-    'CSS 216': {
+    'CSS 217': {
       course: {
-        raw: 'CSS 216 - Mobile Application Development [ 2 + 1 ] / 5 ects',
-        code: 'CSS 216',
-        name: 'Mobile Application Development',
+        raw: 'CSS 217 - Software Architecture and Design Patterns [ 2 + 1 ] / 5 ects',
+        code: 'CSS 217',
+        name: 'Software Architecture and Design Patterns',
         hours: '2 + 1',
         ects: 5,
       },
       theory: [
         {
-          id: 'demo_216_n1',
+          id: 'demo_217_n1',
+          kind: 'N',
+          section: '01-N',
+          teacher: 'Prof. Elena M.',
+          quota: '26 / 30',
+          practiceIds: ['demo_217_p1'],
+          schedule: [
+            { day: 2, time: '11:30' },
+            { day: 4, time: '11:30' },
+          ],
+        },
+      ],
+      practice: [
+        {
+          id: 'demo_217_p1',
+          kind: 'P',
+          section: '02-P',
+          teacher: 'TA Nurlan T.',
+          quota: '21 / 25',
+          schedule: [{ day: 3, time: '14:30' }],
+        },
+      ],
+      lab: [],
+    },
+    'INF 202': {
+      course: {
+        raw: 'INF 202 - Database Management Systems 1 [ 2 + 1 ] / 5 ects',
+        code: 'INF 202',
+        name: 'Database Management Systems 1',
+        hours: '2 + 1',
+        ects: 5,
+      },
+      theory: [
+        {
+          id: 'demo_202_n1',
           kind: 'N',
           section: '01-N',
           teacher: 'Prof. Sanzhar D.',
           quota: '21 / 30',
-          practiceIds: ['demo_216_p1'],
+          practiceIds: ['demo_202_p1'],
           schedule: [
             { day: 1, time: '13:30' },
             { day: 3, time: '13:30' },
           ],
         },
         {
-          id: 'demo_216_n2',
+          id: 'demo_202_n2',
           kind: 'N',
           section: '02-N',
           teacher: 'Prof. Aigerim N.',
           quota: '15 / 30',
-          practiceIds: ['demo_216_p1'],
-          // Deliberately overlaps Monday 09:30 with CSS 215 in basket for conflict demos
+          practiceIds: ['demo_202_p1'],
+          // Deliberately overlaps Monday 09:30 with CSS 215 in active basket for conflict guard demo
           schedule: [
             { day: 1, time: '09:30' },
             { day: 3, time: '15:30' },
@@ -487,7 +627,7 @@ function buildDemoSectionsCatalog() {
       ],
       practice: [
         {
-          id: 'demo_216_p1',
+          id: 'demo_202_p1',
           kind: 'P',
           section: '01-P',
           teacher: 'TA Timur M.',
@@ -497,44 +637,65 @@ function buildDemoSectionsCatalog() {
       ],
       lab: [],
     },
-    'CSS 305': {
+    'INF 203': {
       course: {
-        raw: 'CSS 305 - Database Systems [ 2 + 1 ] / 5 ects',
-        code: 'CSS 305',
-        name: 'Database Systems',
+        raw: 'INF 203 - Information Security [ 2 + 1 ] / 5 ects',
+        code: 'INF 203',
+        name: 'Information Security',
         hours: '2 + 1',
         ects: 5,
       },
       theory: [
         {
-          id: 'demo_305_n1',
+          id: 'demo_203_n1',
           kind: 'N',
           section: '01-N',
-          teacher: 'Dr. Marat K.',
-          quota: '22 / 30',
-          practiceIds: ['demo_305_p1'],
+          teacher: 'Dr. Daniyar B.',
+          quota: '18 / 30',
+          practiceIds: ['demo_203_p1'],
           schedule: [
-            { day: 2, time: '15:30' },
-            { day: 4, time: '15:30' },
-          ],
-        },
-        {
-          id: 'demo_305_n2',
-          kind: 'N',
-          section: '02-N',
-          teacher: 'Dr. Marat K.',
-          quota: '12 / 30',
-          practiceIds: ['demo_305_p1'],
-          // Deliberate conflict with Monday 09:30 basket slot
-          schedule: [
-            { day: 1, time: '09:30' },
-            { day: 3, time: '11:30' },
+            { day: 2, time: '13:30' },
+            { day: 4, time: '13:30' },
           ],
         },
       ],
       practice: [
         {
-          id: 'demo_305_p1',
+          id: 'demo_203_p1',
+          kind: 'P',
+          section: '01-P',
+          teacher: 'TA Ainur M.',
+          quota: '15 / 25',
+          schedule: [{ day: 5, time: '16:30' }],
+        },
+      ],
+      lab: [],
+    },
+    'CSS 331': {
+      course: {
+        raw: 'CSS 331 - Operating Systems [ 2 + 1 ] / 5 ects',
+        code: 'CSS 331',
+        name: 'Operating Systems',
+        hours: '2 + 1',
+        ects: 5,
+      },
+      theory: [
+        {
+          id: 'demo_331_n1',
+          kind: 'N',
+          section: '01-N',
+          teacher: 'Dr. Marat K.',
+          quota: '22 / 30',
+          practiceIds: ['demo_331_p1'],
+          schedule: [
+            { day: 2, time: '15:30' },
+            { day: 4, time: '15:30' },
+          ],
+        },
+      ],
+      practice: [
+        {
+          id: 'demo_331_p1',
           kind: 'P',
           section: '01-P',
           teacher: 'TA Assel R.',
@@ -544,22 +705,56 @@ function buildDemoSectionsCatalog() {
       ],
       lab: [],
     },
-    'INF 318': {
+    'INF 208': {
       course: {
-        raw: 'INF 318 - Computer Networks [ 2 + 1 ] / 5 ects',
-        code: 'INF 318',
-        name: 'Computer Networks',
+        raw: 'INF 208 - Business in Information Systems [ 2 + 1 ] / 5 ects',
+        code: 'INF 208',
+        name: 'Business in Information Systems',
         hours: '2 + 1',
         ects: 5,
       },
       theory: [
         {
-          id: 'demo_318_n1',
+          id: 'demo_208_n1',
+          kind: 'N',
+          section: '01-N',
+          teacher: 'Prof. Aliya T.',
+          quota: '19 / 30',
+          practiceIds: ['demo_208_p1'],
+          schedule: [
+            { day: 2, time: '10:30' },
+            { day: 4, time: '10:30' },
+          ],
+        },
+      ],
+      practice: [
+        {
+          id: 'demo_208_p1',
+          kind: 'P',
+          section: '01-P',
+          teacher: 'TA Nurbol A.',
+          quota: '14 / 25',
+          schedule: [{ day: 5, time: '10:30' }],
+        },
+      ],
+      lab: [],
+    },
+    'INF 313': {
+      course: {
+        raw: 'INF 313 - Computer Networks 1 [ 2 + 1 ] / 5 ects',
+        code: 'INF 313',
+        name: 'Computer Networks 1',
+        hours: '2 + 1',
+        ects: 5,
+      },
+      theory: [
+        {
+          id: 'demo_313_n1',
           kind: 'N',
           section: '01-N',
           teacher: 'Dr. Ruslan A.',
           quota: '16 / 28',
-          practiceIds: ['demo_318_p1'],
+          practiceIds: ['demo_313_p1'],
           schedule: [
             { day: 1, time: '15:30' },
             { day: 3, time: '15:30' },
@@ -568,7 +763,7 @@ function buildDemoSectionsCatalog() {
       ],
       practice: [
         {
-          id: 'demo_318_p1',
+          id: 'demo_313_p1',
           kind: 'P',
           section: '01-P',
           teacher: 'TA Eldar K.',
@@ -580,9 +775,9 @@ function buildDemoSectionsCatalog() {
     },
     'MAT 138': {
       course: {
-        raw: 'MAT 138 - Mathematics 2 [ 2 + 1 ] / 5 ects',
+        raw: 'MAT 138 - Mathematics for Information Systems 2 [ 2 + 1 ] / 5 ects',
         code: 'MAT 138',
-        name: 'Mathematics 2',
+        name: 'Mathematics for Information Systems 2',
         hours: '2 + 1',
         ects: 5,
       },
@@ -614,68 +809,183 @@ function buildDemoSectionsCatalog() {
     },
     'CSS 280': {
       course: {
-        raw: 'CSS 280 - Web Development Basics [ 2 + 1 ] / 5 ects',
+        raw: 'CSS 280 - Industrial Practice 1 [ 0 + 1 ] / 2 ects',
         code: 'CSS 280',
-        name: 'Web Development Basics',
-        hours: '2 + 1',
-        ects: 5,
+        name: 'Industrial Practice 1',
+        hours: '0 + 1',
+        ects: 2,
       },
       theory: [
         {
           id: 'demo_280_n1',
           kind: 'N',
           section: '01-N',
-          teacher: 'Prof. Elena M.',
-          quota: '26 / 30',
-          practiceIds: ['demo_280_p1'],
-          schedule: [
-            { day: 2, time: '11:30' },
-            { day: 4, time: '11:30' },
-          ],
+          teacher: 'Dr. Timur Kassymov',
+          quota: '20 / 30',
+          practiceIds: [],
+          schedule: [{ day: 5, time: '14:30' }],
         },
       ],
-      practice: [
-        {
-          id: 'demo_280_p1',
-          kind: 'P',
-          section: '02-P',
-          teacher: 'TA Nurlan T.',
-          quota: '21 / 25',
-          schedule: [{ day: 3, time: '14:30' }],
-        },
-      ],
+      practice: [],
       lab: [],
     },
-    'INF 376': {
+    'INF 381': {
       course: {
-        raw: 'INF 376 - Information Security [ 2 + 1 ] / 5 ects',
-        code: 'INF 376',
-        name: 'Information Security',
+        raw: 'INF 381 - Project Management Information System [ 2 + 1 ] / 5 ects',
+        code: 'INF 381',
+        name: 'Project Management Information System',
         hours: '2 + 1',
         ects: 5,
       },
       theory: [
         {
-          id: 'demo_376_n1',
+          id: 'demo_381_n1',
           kind: 'N',
           section: '01-N',
-          teacher: 'Dr. Daniyar B.',
-          quota: '18 / 30',
-          practiceIds: ['demo_376_p1'],
+          teacher: 'Dr. Askhat M.',
+          quota: '22 / 30',
+          practiceIds: ['demo_381_p1'],
           schedule: [
-            { day: 2, time: '13:30' },
-            { day: 4, time: '13:30' },
+            { day: 1, time: '14:30' },
+            { day: 3, time: '14:30' },
           ],
         },
       ],
       practice: [
         {
-          id: 'demo_376_p1',
+          id: 'demo_381_p1',
           kind: 'P',
           section: '01-P',
-          teacher: 'TA Ainur M.',
-          quota: '15 / 25',
-          schedule: [{ day: 5, time: '16:30' }],
+          teacher: 'TA Madina K.',
+          quota: '18 / 25',
+          schedule: [{ day: 4, time: '16:30' }],
+        },
+      ],
+      lab: [],
+    },
+    'INF 228': {
+      course: {
+        raw: 'INF 228 - UX/UI Design [ 2 + 1 ] / 5 ects',
+        code: 'INF 228',
+        name: 'UX/UI Design',
+        hours: '2 + 1',
+        ects: 5,
+      },
+      theory: [
+        {
+          id: 'demo_228_n1',
+          kind: 'N',
+          section: '01-N',
+          teacher: 'Prof. Amina S.',
+          quota: '19 / 30',
+          practiceIds: ['demo_228_p1'],
+          schedule: [
+            { day: 2, time: '14:30' },
+            { day: 4, time: '14:30' },
+          ],
+        },
+      ],
+      practice: [
+        {
+          id: 'demo_228_p1',
+          kind: 'P',
+          section: '01-P',
+          teacher: 'TA Dastan O.',
+          quota: '14 / 25',
+          schedule: [{ day: 5, time: '12:30' }],
+        },
+      ],
+      lab: [],
+    },
+    'INF 369': {
+      course: {
+        raw: 'INF 369 - Data Visualization and Storytelling [ 2 + 1 ] / 5 ects',
+        code: 'INF 369',
+        name: 'Data Visualization and Storytelling',
+        hours: '2 + 1',
+        ects: 5,
+      },
+      theory: [
+        {
+          id: 'demo_369_n1',
+          kind: 'N',
+          section: '01-N',
+          teacher: 'Dr. Nurlan K.',
+          quota: '17 / 28',
+          practiceIds: ['demo_369_p1'],
+          schedule: [
+            { day: 1, time: '16:30' },
+            { day: 3, time: '16:30' },
+          ],
+        },
+      ],
+      practice: [
+        {
+          id: 'demo_369_p1',
+          kind: 'P',
+          section: '01-P',
+          teacher: 'TA Sabina R.',
+          quota: '13 / 24',
+          schedule: [{ day: 5, time: '15:30' }],
+        },
+      ],
+      lab: [],
+    },
+    'INF 391': {
+      course: {
+        raw: 'INF 391 - Management in IT Ops [ 3 + 0 ] / 5 ects',
+        code: 'INF 391',
+        name: 'Management in IT Ops',
+        hours: '3 + 0',
+        ects: 5,
+      },
+      theory: [
+        {
+          id: 'demo_391_n1',
+          kind: 'N',
+          section: '01-N',
+          teacher: 'Prof. Kairat B.',
+          quota: '21 / 30',
+          practiceIds: [],
+          schedule: [
+            { day: 2, time: '16:30' },
+            { day: 4, time: '16:30' },
+          ],
+        },
+      ],
+      practice: [],
+      lab: [],
+    },
+    'MDE 162': {
+      course: {
+        raw: 'MDE 162 - Law [ 2 + 1 ] / 5 ects',
+        code: 'MDE 162',
+        name: 'Law',
+        hours: '2 + 1',
+        ects: 5,
+      },
+      theory: [
+        {
+          id: 'demo_162_n1',
+          kind: 'N',
+          section: '01-N',
+          teacher: 'Prof. Gulnara A.',
+          quota: '23 / 35',
+          practiceIds: ['demo_162_p1'],
+          schedule: [
+            { day: 1, time: '12:30' },
+            { day: 3, time: '12:30' },
+          ],
+        },
+      ],
+      practice: [
+        {
+          id: 'demo_162_p1',
+          kind: 'P',
+          section: '01-P',
+          teacher: 'TA Serik T.',
+          quota: '19 / 30',
+          schedule: [{ day: 4, time: '12:30' }],
         },
       ],
       lab: [],
@@ -693,6 +1003,10 @@ function buildDemoSectionsCatalog() {
   }
   return normalized;
 }
+
+const PRESERVE_REAL_NORM_KEYS = new Set(['CSS 215', 'INF 228', 'INF 369', 'MDE 162']);
+const TECH_ELECTIVE_CANDIDATES = ['INF 228', 'INF 369', 'INF 391'];
+const GEN_ELECTIVE_CANDIDATES = ['MDE 162'];
 
 export class DemoAccountsService {
   async ensureDemoUser({ username, displayName, role }) {
@@ -764,14 +1078,12 @@ export class DemoAccountsService {
     const sectionsCatalog = buildDemoSectionsCatalog();
 
     await Promise.all([
-      // Student, Advisor, and Admin all get fresh student_data_cache & curriculum_cache so /api/me & / never error
-      cacheRepository.setStudentData(studentPersona.username, buildDemoStudentMe(studentPersona, 3.18)),
+      cacheRepository.setStudentData(studentPersona.username, buildDemoStudentMe(studentPersona, 3.28)),
       cacheRepository.setStudentData(advisorPersona.username, buildDemoStudentMe(advisorPersona, 3.85)),
       cacheRepository.setStudentData(adminPersona.username, buildDemoStudentMe(adminPersona, 4.0)),
       cacheRepository.setCurriculum(`${studentPersona.username}:${DEMO_TRACK_ID}`, primaryCurriculum, secDefaults),
       cacheRepository.setCurriculum(`${advisorPersona.username}:${DEMO_TRACK_ID}`, primaryCurriculum, secDefaults),
       cacheRepository.setCurriculum(`${adminPersona.username}:${DEMO_TRACK_ID}`, primaryCurriculum, secDefaults),
-      // Classmates for rich Advisor Inbox snapshots and Deanery Progress Reports (US27, US32)
       cacheRepository.setStudentData(
         DEMO_CLASSMATES[0].username,
         buildDemoStudentMe(DEMO_CLASSMATES[0], DEMO_CLASSMATES[0].gpa)
@@ -790,13 +1102,21 @@ export class DemoAccountsService {
         buildDemoCurriculum('classmate3'),
         secDefaults
       ),
-      // Course sections cache under isolated :demo keys (+ non-conflicting :norm keys for direct search)
+      // Isolated :demo section caches for every demo course
       ...Object.entries(sectionsCatalog).map(([code, payload]) =>
         cacheRepository.setSections(`${code}:demo`, payload)
       ),
+      // Non-colliding :norm caches for direct code lookup without overwriting real SDU portal caches
       ...Object.entries(sectionsCatalog)
-        .filter(([code]) => code !== 'CSS 215')
+        .filter(([code]) => !PRESERVE_REAL_NORM_KEYS.has(code))
         .map(([code, payload]) => cacheRepository.setSections(`${code}:norm`, payload)),
+      // Dedicated elective mufSqId section caches so ElectivesPage -> CoursePage works in 1 click
+      ...TECH_ELECTIVE_CANDIDATES.filter((c) => sectionsCatalog[c]).map((c) =>
+        cacheRepository.setSections(`${c}:demo-el-tech`, sectionsCatalog[c])
+      ),
+      ...GEN_ELECTIVE_CANDIDATES.filter((c) => sectionsCatalog[c]).map((c) =>
+        cacheRepository.setSections(`${c}:demo-el-gen`, sectionsCatalog[c])
+      ),
     ]);
 
     // 4. Advisor presence & Office Hours (US30)
@@ -817,13 +1137,16 @@ export class DemoAccountsService {
     if (existingTranscript.length === 0) {
       const seedEntries = [
         { courseCode: 'CSS 105', courseName: 'Fundamentals of Programming', ects: 5, grade: 'A', semester: 1 },
-        { courseCode: 'MAT 137', courseName: 'Mathematics 1', ects: 5, grade: 'B+', semester: 1 },
-        { courseCode: 'MDE 162', courseName: 'Academic English 1', ects: 3, grade: 'A', semester: 1 },
-        { courseCode: 'HIST 101', courseName: 'History of Kazakhstan', ects: 5, grade: 'A-', semester: 1 },
-        { courseCode: 'CSS 108', courseName: 'Programming Technologies', ects: 5, grade: 'A-', semester: 2 },
-        { courseCode: 'MAT 138', courseName: 'Mathematics 2', ects: 5, grade: 'F', semester: 2 },
-        { courseCode: 'MDE 171', courseName: 'Academic English 2', ects: 3, grade: 'A-', semester: 2 },
-        { courseCode: 'MDE 291', courseName: 'Philosophy', ects: 3, grade: 'B+', semester: 2 },
+        { courseCode: 'INF 106', courseName: 'Information and Communication Technologies', ects: 5, grade: 'A-', semester: 1 },
+        { courseCode: 'MAT 156', courseName: 'Discrete Mathematics', ects: 5, grade: 'B+', semester: 1 },
+        { courseCode: 'MDE 171', courseName: 'History of Kazakhstan', ects: 5, grade: 'A-', semester: 1 },
+        { courseCode: 'MDE 291', courseName: 'Physical Education 1', ects: 2, grade: 'A', semester: 1 },
+        { courseCode: 'CSS 108', courseName: 'Programming Technologies and Educational Practice', ects: 5, grade: 'A-', semester: 2 },
+        { courseCode: 'INF 329', courseName: 'Fundamentals of Information Systems', ects: 3, grade: 'A', semester: 2 },
+        { courseCode: 'MAT 137', courseName: 'Mathematics for Information Systems 1', ects: 5, grade: 'B+', semester: 2 },
+        { courseCode: 'MAT 151', courseName: 'Linear Algebra', ects: 5, grade: 'B+', semester: 2 },
+        { courseCode: 'MDE 292', courseName: 'Physical Education 2', ects: 2, grade: 'A', semester: 2 },
+        { courseCode: 'MAT 138', courseName: 'Mathematics for Information Systems 2', ects: 5, grade: 'F', semester: 3 },
       ];
       for (const entry of seedEntries) {
         await transcriptRepository.upsertEntry({
@@ -843,16 +1166,16 @@ export class DemoAccountsService {
         [
           {
             code: 'MAT 138',
-            name: 'Mathematics 2',
+            name: 'Mathematics for Information Systems 2',
             ects: 5,
-            semester: 2,
+            semester: 3,
             isMandatory: true,
             isRetake: true,
             reason: 'Failed course retake — highest academic priority',
           },
           {
-            code: 'CSS 305',
-            name: 'Database Systems',
+            code: 'INF 202',
+            name: 'Database Management Systems 1',
             ects: 5,
             semester: 4,
             isMandatory: true,
@@ -860,8 +1183,8 @@ export class DemoAccountsService {
             reason: 'Required core curriculum course for Semester 4',
           },
           {
-            code: 'INF 318',
-            name: 'Computer Networks',
+            code: 'INF 208',
+            name: 'Business in Information Systems',
             ects: 5,
             semester: 4,
             isMandatory: true,
@@ -869,13 +1192,13 @@ export class DemoAccountsService {
             reason: 'Required core curriculum course for Semester 4',
           },
           {
-            code: 'CSS 216',
-            name: 'Mobile Application Development',
+            code: 'INF 313',
+            name: 'Computer Networks 1',
             ects: 5,
-            semester: 3,
+            semester: 4,
             isMandatory: true,
             isRetake: false,
-            reason: 'Overdue mandatory course from Semester 3 — prerequisites fulfilled',
+            reason: 'Required core curriculum course for Semester 4',
           },
         ],
         20,
@@ -895,7 +1218,7 @@ export class DemoAccountsService {
         advisorUsername: advisorPersona.username,
         groupId: group.id,
         senderUsername: advisorPersona.username,
-        content: 'Welcome to Semester 3! Please check your Mathematics 2 retake in the Study Plan and let me know if you have any schedule questions.',
+        content: 'Welcome to Semester 3! Please check your MAT 138 retake in the Study Plan and let me know if you have any schedule questions.',
         createdAt: twoHoursAgo,
       });
       await messagesRepository.addDirectMessage({
@@ -903,7 +1226,7 @@ export class DemoAccountsService {
         advisorUsername: advisorPersona.username,
         groupId: group.id,
         senderUsername: studentPersona.username,
-        content: 'Hello Dr. Kassymov! I generated my Semester 4 study plan with MAT 138 retake and CSS 305. Could you review it during office hours?',
+        content: 'Hello Dr. Kassymov! I generated my Semester 4 study plan with MAT 138 retake and INF 202 (Database Management Systems 1). Could you review it during office hours?',
         createdAt: oneHourAgo,
       });
     }
@@ -936,7 +1259,7 @@ export class DemoAccountsService {
       await chatRepository.addMessage(
         studentPersona.username,
         'assistant',
-        'Based on your Information Systems curriculum, you should prioritize retaking **MAT 138** (Mathematics 2) first, followed by eligible core courses **CSS 305** (Database Systems) and **INF 318** (Computer Networks).',
+        'Based on your Information Systems curriculum, you should prioritize retaking **MAT 138** (Mathematics for Information Systems 2) first, followed by eligible core courses **INF 202** (Database Management Systems 1) and **INF 313** (Computer Networks 1).',
         {
           links: [
             { label: 'Course Recommendations', url: '/recommendations', type: 'page' },
@@ -947,7 +1270,7 @@ export class DemoAccountsService {
       );
     }
 
-    // 9. Seed lightweight analytics events for today & recent days if none recorded for demo_student
+    // 9. Seed lightweight analytics events for today & recent days
     analyticsRepository.recordEventSafe({
       username: studentPersona.username,
       eventType: 'portal_active',
@@ -956,7 +1279,7 @@ export class DemoAccountsService {
     analyticsRepository.recordEventSafe({
       username: studentPersona.username,
       eventType: 'course_view',
-      courseCode: 'CSS 305',
+      courseCode: 'INF 202',
       metadata: { source: 'demo_seed' },
     });
     analyticsRepository.recordEventSafe({

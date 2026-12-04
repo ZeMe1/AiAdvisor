@@ -1027,7 +1027,7 @@ export default function AdminCoursesPrereqsTab() {
                 <input
                   type="text"
                   className="inp"
-                  placeholder="Filter graph chain by course code or title (e.g. CS 201)..."
+                  placeholder="Filter graph chain by course code or title (e.g. CSS 215)..."
                   value={graphSearch}
                   onChange={(e) => setGraphSearch(e.target.value)}
                   style={{ flex: '1 1 260px', maxWidth: 420 }}

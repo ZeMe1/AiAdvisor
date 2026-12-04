@@ -1,23 +1,23 @@
 import { pool } from '../db.mjs';
 import { normalizeCatalogCourseCode } from '../services/course-catalog.service.mjs';
 
-// Default academic catalog prerequisites (built-in knowledge base & fallbacks before DB seed)
+// Default SDU Information Systems prerequisite chains (built-in fallback before DB seed)
 export const DEFAULT_PREREQUISITES = [
-  // Computer Science core links
   { course_code: 'CSS 108', prereq_course_code: 'CSS 105', min_grade: 'D', type: 'prerequisite' },
   { course_code: 'CSS 215', prereq_course_code: 'CSS 108', min_grade: 'D', type: 'prerequisite' },
-  { course_code: 'CSS 216', prereq_course_code: 'CSS 108', min_grade: 'D', type: 'prerequisite' },
-  { course_code: 'INF 318', prereq_course_code: 'CSS 108', min_grade: 'D', type: 'prerequisite' },
-  { course_code: 'INF 376', prereq_course_code: 'CSS 215', min_grade: 'D', type: 'prerequisite' },
+  { course_code: 'CSS 217', prereq_course_code: 'CSS 108', min_grade: 'D', type: 'prerequisite' },
+  { course_code: 'CSS 331', prereq_course_code: 'CSS 215', min_grade: 'D', type: 'prerequisite' },
+  { course_code: 'INF 202', prereq_course_code: 'CSS 108', min_grade: 'D', type: 'prerequisite' },
+  { course_code: 'INF 203', prereq_course_code: 'CSS 215', min_grade: 'D', type: 'prerequisite' },
+  { course_code: 'INF 313', prereq_course_code: 'CSS 108', min_grade: 'D', type: 'prerequisite' },
+  { course_code: 'INF 381', prereq_course_code: 'INF 202', min_grade: 'D', type: 'prerequisite' },
+  { course_code: 'INF 395', prereq_course_code: 'INF 381', min_grade: 'D', type: 'prerequisite' },
+  { course_code: 'INF 420', prereq_course_code: 'INF 395', min_grade: 'D', type: 'prerequisite' },
   { course_code: 'MAT 138', prereq_course_code: 'MAT 137', min_grade: 'D', type: 'prerequisite' },
+  { course_code: 'MAT 251', prereq_course_code: 'MAT 138', min_grade: 'D', type: 'prerequisite' },
   { course_code: 'MDE 292', prereq_course_code: 'MDE 291', min_grade: 'D', type: 'prerequisite' },
   { course_code: 'MDE 293', prereq_course_code: 'MDE 292', min_grade: 'D', type: 'prerequisite' },
   { course_code: 'MDE 294', prereq_course_code: 'MDE 293', min_grade: 'D', type: 'prerequisite' },
-
-  // User Story 11 Acceptance Criteria scenarios
-  { course_code: 'CS 201', prereq_course_code: 'CS 101', min_grade: 'C', type: 'prerequisite' },
-  { course_code: 'MATH 201', prereq_course_code: 'MATH 101', min_grade: 'D', type: 'prerequisite' },
-  { course_code: 'CS 301', prereq_course_code: 'CS 201', min_grade: 'C', type: 'prerequisite' },
 ];
 
 // In-memory cache for fast prerequisite lookups

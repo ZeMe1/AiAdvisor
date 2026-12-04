@@ -130,7 +130,7 @@ describe('US14: Import the Curriculum Plan', () => {
       version_title: 'TEST-SE 2024',
       is_published: true,
       rawCourses: [
-        { semester: 1, course_code: 'CS 101', course_name: 'Intro CS', ects: 5, course_type: 'Mandatory' },
+        { semester: 1, course_code: 'INF 106', course_name: 'Information and Communication Technologies', ects: 5, course_type: 'Mandatory' },
       ],
     });
 
@@ -186,8 +186,8 @@ describe('US14: Import the Curriculum Plan', () => {
       version_title: 'TEST-Cybersecurity 2026',
       is_published: false,
       rawCourses: [
-        { semester: 1, course_code: 'INF 318', course_name: 'Computer Networks', ects: 5, course_type: 'Mandatory' },
-        { semester: 1, course_code: 'INF 376', course_name: 'Information Security', ects: 5, course_type: 'Mandatory' },
+        { semester: 1, course_code: 'INF 313', course_name: 'Computer Networks 1', ects: 5, course_type: 'Mandatory' },
+        { semester: 1, course_code: 'INF 203', course_name: 'Information Security', ects: 5, course_type: 'Mandatory' },
       ],
     });
 
@@ -205,7 +205,7 @@ describe('US14: Import the Curriculum Plan', () => {
     const studentCurriculum = await curriculumService.getCurriculumForStudent('test_curr_assigned_student', []);
     expect(studentCurriculum).not.toBeNull();
     expect(studentCurriculum.program.title).toBe('TEST-Cybersecurity 2026');
-    expect(studentCurriculum.semesters[0].courses.map((c) => c.code)).toContain('INF 318');
+    expect(studentCurriculum.semesters[0].courses.map((c) => c.code)).toContain('INF 313');
 
     // 5. Remove assignment
     students = await curriculumService.removeStudent(curr.curriculum.id, 'test_curr_assigned_student');

@@ -163,6 +163,20 @@ export class ScheduleController {
 
   async getElectives(req, res) {
     const data = await scheduleService.getElectives(req.client, req.body);
+    if (Array.isArray(data?.courses) && data.courses.some((c) => !c.name || c.ects == null)) {
+      const catalog = await courseCatalogRepository.listCourses().catch(() => []);
+      const byCode = new Map(catalog.map((c) => [String(c.code).toUpperCase().trim(), c]));
+      data.courses = data.courses.map((c) => {
+        const hit = byCode.get(String(c.code || '').toUpperCase().trim());
+        if (!hit) return c;
+        return {
+          ...c,
+          name: c.name || hit.name,
+          ects: c.ects ?? hit.ects,
+          credits: c.credits ?? (hit.ects >= 5 ? 3 : hit.ects >= 3 ? 2 : 1),
+        };
+      });
+    }
     res.json(data);
   }
 

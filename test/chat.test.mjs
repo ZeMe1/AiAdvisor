@@ -1,13 +1,93 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from 'vitest';
 import request from 'supertest';
 import { app } from '../server/index.mjs';
+import { initDb, pool } from '../server/db.mjs';
 import { chatRepository } from '../server/repositories/chat.repository.mjs';
 import { chatService } from '../server/services/chat.service.mjs';
 import { cacheRepository } from '../server/repositories/cache.repository.mjs';
 import { curriculumRepository } from '../server/repositories/curriculum.repository.mjs';
+import { prerequisiteRepository } from '../server/repositories/prerequisite.repository.mjs';
 import { planRepository } from '../server/repositories/plan.repository.mjs';
 import { recommendationConfigRepository } from '../server/repositories/recommendation-config.repository.mjs';
 import { ragService } from '../server/services/rag.service.mjs';
+
+const TEST_ONLY_COURSES = [
+  ['CS 101', 'Introduction to Computer Science', 5, 'Covers foundational programming concepts, variables, control flow, functions, and problem-solving techniques.'],
+  ['CS 201', 'Intermediate Programming', 5, 'Covers intermediate programming, object-oriented design, recursion, memory management, and modular software development.'],
+  ['CS 301', 'Algorithms and Complexity', 5, 'Covers algorithm design and analysis, complexity theory, sorting, graph algorithms, and dynamic programming.'],
+  ['MATH 101', 'Calculus I', 5, 'Covers limits, continuity, differentiation, and applications of single-variable calculus.'],
+  ['MATH 201', 'Linear Algebra', 5, 'Covers vector spaces, matrices, determinants, linear transformations, eigenvalues, and eigenvectors.'],
+  ['CSS 305', 'Database Systems', 5, 'Covers relational database design, SQL, normalization, indexing, and transaction management.'],
+  ['CSS 405', 'Artificial Intelligence', 5, 'Covers artificial intelligence principles, search algorithms, knowledge representation, and machine learning basics.'],
+  ['INF 376', 'Information Security', 5, 'Covers information security fundamentals, cryptography, threat modeling, access control, and secure systems.'],
+  ['INF 451', 'Cloud Computing & DevOps', 5, 'Covers cloud infrastructure, containerization, CI/CD pipelines, orchestration, and DevOps practices.'],
+  ['CSS 216', 'Mobile Application Development', 5, 'Covers mobile application architecture, UI components, state management, and platform APIs.'],
+  ['HIST 101', 'History of Kazakhstan', 5, 'Covers key historical periods, cultural heritage, and statehood development of Kazakhstan.'],
+];
+
+const TEST_ONLY_COURSE_CODES = [...TEST_ONLY_COURSES.map(([code]) => code), 'CSS 499'];
+
+const TEST_ONLY_PREREQS = [
+  ['CS 201', 'CS 101', 'C', 'prerequisite'],
+  ['CS 301', 'CS 201', 'C', 'prerequisite'],
+  ['MATH 201', 'MATH 101', 'D', 'prerequisite'],
+  ['INF 376', 'CSS 215', 'D', 'prerequisite'],
+];
+
+const TEST_CHAT_USERS = [
+  'test_student_a',
+  'test_student_b',
+  'test_us22_eligible',
+  'test_us22_missing',
+  'test_us23_student',
+];
+
+async function seedChatTestCatalog() {
+  await initDb();
+  for (const [code, name, ects, description] of TEST_ONLY_COURSES) {
+    await curriculumRepository.addCatalogCourse(code, name, ects, description);
+  }
+  for (const [courseCode, prereqCode, minGrade, type] of TEST_ONLY_PREREQS) {
+    await pool.query(
+      `INSERT INTO prerequisites (course_code, prereq_code, min_grade, type)
+       VALUES ($1, $2, $3, $4)
+       ON CONFLICT (course_code, prereq_code) DO NOTHING`,
+      [courseCode, prereqCode, minGrade, type]
+    );
+  }
+  curriculumRepository.clearCatalogCache();
+  prerequisiteRepository.clearCache();
+}
+
+async function cleanupChatTestCatalog() {
+  await pool
+    .query('DELETE FROM prerequisites WHERE course_code = ANY($1::text[]) OR prereq_code = ANY($1::text[])', [
+      TEST_ONLY_COURSE_CODES,
+    ])
+    .catch(() => {});
+  await pool
+    .query('DELETE FROM course_catalog WHERE code = ANY($1::text[])', [TEST_ONLY_COURSE_CODES])
+    .catch(() => {});
+  await pool
+    .query('DELETE FROM ai_chat_messages WHERE username = ANY($1::text[])', [TEST_CHAT_USERS])
+    .catch(() => {});
+  await pool
+    .query('DELETE FROM student_data_cache WHERE username = ANY($1::text[])', [TEST_CHAT_USERS])
+    .catch(() => {});
+  await pool
+    .query('DELETE FROM student_semester_plans WHERE username = ANY($1::text[])', [TEST_CHAT_USERS])
+    .catch(() => {});
+  curriculumRepository.clearCatalogCache();
+  prerequisiteRepository.clearCache();
+}
+
+beforeAll(async () => {
+  await seedChatTestCatalog();
+}, 30000);
+
+afterAll(async () => {
+  await cleanupChatTestCatalog();
+}, 30000);
 
 describe('US21: Open the AI Assistant Chat', () => {
   const studentA = 'test_student_a';

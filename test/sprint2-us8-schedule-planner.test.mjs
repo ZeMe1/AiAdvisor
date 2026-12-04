@@ -87,7 +87,7 @@ describe('Sprint 2 & 3 — US8, US11, US12, US15: Schedule Planner, Conflicts, E
             sectionsParams: { dk: 'CSS 215', pc: 'IS', py: '2024', track: trackId },
           },
           {
-            code: 'INF 376',
+            code: 'INF 203',
             name: 'Information Security',
             credits: 3,
             ects: 5,
@@ -169,8 +169,8 @@ describe('Sprint 2 & 3 — US8, US11, US12, US15: Schedule Planner, Conflicts, E
       progTrack: 'IS',
       approved: [
         {
-          code: 'CSS 305',
-          name: 'Database Systems',
+          code: 'INF 202',
+          name: 'Database Management Systems 1',
           credits: 3,
           ects: 5,
           normalSection: '01-N',
@@ -179,7 +179,7 @@ describe('Sprint 2 & 3 — US8, US11, US12, US15: Schedule Planner, Conflicts, E
       ],
       schedule: [
         {
-          code: 'CSS 305',
+          code: 'INF 202',
           kind: 'N',
           section: '01-N',
           slots: [{ day: 1, time: '09:30' }], // Monday 09:30 in SDU Basket
@@ -207,7 +207,7 @@ describe('Sprint 2 & 3 — US8, US11, US12, US15: Schedule Planner, Conflicts, E
     ]);
 
     expect(meRes.status).toBe(200);
-    expect(meRes.body.approved[0].code).toBe('CSS 305');
+    expect(meRes.body.approved[0].code).toBe('INF 202');
 
     expect(currRes.status).toBe(200);
     expect(currRes.body.semesters).toHaveLength(3);
@@ -233,11 +233,11 @@ describe('Sprint 2 & 3 — US8, US11, US12, US15: Schedule Planner, Conflicts, E
 
   it('US8 QAT Scenario 2: Weekly schedule grid detects Monday 09:30 time-slot conflict against SDU basket', () => {
     const basketChip = {
-      code: 'CSS 305',
+      code: 'INF 202',
       day: 0, // Monday
       row: 1, // 09:30
       color: 'basket',
-      label: 'CSS 305 [01-N]',
+      label: 'INF 202 [01-N]',
     };
 
     // Candidate section 02-N of CSS 215 also meets Monday 09:30
@@ -259,7 +259,7 @@ describe('Sprint 2 & 3 — US8, US11, US12, US15: Schedule Planner, Conflicts, E
     expect(evaluated[1].conflict).toBe(true);
   });
 
-  it('US11, US12 & US15 API QAT: /api/eligibility and /api/roadmap mark CSS 215 eligible and INF 376 locked (missing CSS 215)', async () => {
+  it('US11, US12 & US15 API QAT: /api/eligibility and /api/roadmap mark CSS 215 eligible and INF 203 locked (missing CSS 215)', async () => {
     const [eligRes, roadmapRes] = await Promise.all([
       request(app).get('/api/eligibility').set('Cookie', studentCookie),
       request(app).get('/api/roadmap').set('Cookie', studentCookie),
@@ -270,11 +270,11 @@ describe('Sprint 2 & 3 — US8, US11, US12, US15: Schedule Planner, Conflicts, E
     expect(eligRes.body.courses['CSS 215']?.eligible).toBe(true);
     expect(eligRes.body.courses['CSS 215']?.status).toBe('eligible');
 
-    // INF 376 requires CSS 215 (not_taken) -> not_eligible
-    expect(eligRes.body.courses['INF 376']?.eligible).toBe(false);
-    expect(eligRes.body.courses['INF 376']?.status).toBe('not_eligible');
+    // INF 203 requires CSS 215 (not_taken) -> not_eligible
+    expect(eligRes.body.courses['INF 203']?.eligible).toBe(false);
+    expect(eligRes.body.courses['INF 203']?.status).toBe('not_eligible');
     expect(
-      eligRes.body.courses['INF 376']?.missingPrerequisites.some((m) => m.code === 'CSS 215')
+      eligRes.body.courses['INF 203']?.missingPrerequisites.some((m) => m.code === 'CSS 215')
     ).toBe(true);
 
     expect(roadmapRes.status).toBe(200);

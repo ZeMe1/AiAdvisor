@@ -65,16 +65,33 @@ describe('Stage 1.1 — One-Click Reviewer Demo Accounts (Student, Advisor, Admi
     const cookie = extractSessionCookie(loginRes);
     expect(cookie).toMatch(/^zeme_session=/);
 
-    const [meRes, profRes, currRes, secRes, progRes, recRes, dialogRes, chatRes] = await Promise.all([
-      request(app).get('/api/me').set('Cookie', cookie),
-      request(app).get('/api/profile').set('Cookie', cookie),
-      request(app).get('/api/curriculum').set('Cookie', cookie),
-      request(app).get('/api/sections?code=CSS%20216&mufSqId=demo&cacheOnly=1').set('Cookie', cookie),
-      request(app).get('/api/progress').set('Cookie', cookie),
-      request(app).get('/api/recommendations').set('Cookie', cookie),
-      request(app).get('/api/messages/student/dialog').set('Cookie', cookie),
-      request(app).get('/api/chat/messages').set('Cookie', cookie),
-    ]);
+    const [meRes, profRes, currRes, secRes, progRes, recRes, dialogRes, chatRes, elecRes, elecSecRes] =
+      await Promise.all([
+        request(app).get('/api/me').set('Cookie', cookie),
+        request(app).get('/api/profile').set('Cookie', cookie),
+        request(app).get('/api/curriculum').set('Cookie', cookie),
+        request(app).get('/api/sections?code=INF%20202&mufSqId=demo&cacheOnly=1').set('Cookie', cookie),
+        request(app).get('/api/progress').set('Cookie', cookie),
+        request(app).get('/api/recommendations').set('Cookie', cookie),
+        request(app).get('/api/messages/student/dialog').set('Cookie', cookie),
+        request(app).get('/api/chat/messages').set('Cookie', cookie),
+        request(app)
+          .post('/api/electives')
+          .set('Cookie', cookie)
+          .send({
+            dk: 'XXX 3XX',
+            mufSqId: 'demo-el-tech',
+            periodNo: 5,
+            groupName: 'Technical Elective',
+            candidates: ['INF 228', 'INF 369', 'INF 391'],
+            codeType: 'R',
+            lgCode: 'EN',
+            type: 'AE',
+          }),
+        request(app)
+          .get('/api/sections?code=INF%20228&mufSqId=demo-el-tech&cacheOnly=1')
+          .set('Cookie', cookie),
+      ]);
 
     expect(meRes.status).toBe(200);
     expect(meRes.body.authenticated).toBe(true);
@@ -87,8 +104,15 @@ describe('Stage 1.1 — One-Click Reviewer Demo Accounts (Student, Advisor, Admi
     expect(currRes.body.semesters.length).toBeGreaterThanOrEqual(6);
 
     expect(secRes.status).toBe(200);
-    expect(secRes.body.course?.code).toBe('CSS 216');
+    expect(secRes.body.course?.code).toBe('INF 202');
     expect(secRes.body.theory.length).toBeGreaterThanOrEqual(2);
+
+    expect(elecRes.status).toBe(200);
+    expect(elecRes.body.courses.some((c) => c.code === 'INF 228' && /UX\/UI/i.test(c.name))).toBe(true);
+
+    expect(elecSecRes.status).toBe(200);
+    expect(elecSecRes.body.course?.code).toBe('INF 228');
+    expect(elecSecRes.body.theory.length).toBeGreaterThanOrEqual(1);
 
     expect(progRes.status).toBe(200);
     expect(progRes.body.hasGpaData).toBe(true);
