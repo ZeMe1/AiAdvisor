@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api.js';
+import { Skeleton } from '../shared/ui/Skeleton.jsx';
 
 function PresencePill({ presence }) {
   const status = presence?.status || 'offline';
@@ -79,7 +80,27 @@ export default function MyAdvisorCard() {
           <h2 className="t-section">My Academic Advisor</h2>
         </div>
         <div className="card-body">
-          <span className="t-meta">Loading advisor details…</span>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 16,
+              padding: '14px 16px',
+              border: '1px solid var(--border)',
+              borderRadius: 8,
+              background: 'var(--bg-subtle)',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1 }}>
+              <Skeleton width={46} height={46} radius="50%" />
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 7, flex: 1 }}>
+                <Skeleton width={210} height={15} radius={4} />
+                <Skeleton width={320} height={12} radius={4} />
+              </div>
+            </div>
+            <Skeleton width={138} height={34} radius={7} />
+          </div>
         </div>
       </section>
     );

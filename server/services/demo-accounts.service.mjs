@@ -646,6 +646,40 @@ function buildDemoSectionsCatalog() {
       ],
       lab: [],
     },
+    'INF 376': {
+      course: {
+        raw: 'INF 376 - Information Security [ 2 + 1 ] / 5 ects',
+        code: 'INF 376',
+        name: 'Information Security',
+        hours: '2 + 1',
+        ects: 5,
+      },
+      theory: [
+        {
+          id: 'demo_376_n1',
+          kind: 'N',
+          section: '01-N',
+          teacher: 'Dr. Daniyar B.',
+          quota: '18 / 30',
+          practiceIds: ['demo_376_p1'],
+          schedule: [
+            { day: 2, time: '13:30' },
+            { day: 4, time: '13:30' },
+          ],
+        },
+      ],
+      practice: [
+        {
+          id: 'demo_376_p1',
+          kind: 'P',
+          section: '01-P',
+          teacher: 'TA Ainur M.',
+          quota: '15 / 25',
+          schedule: [{ day: 5, time: '16:30' }],
+        },
+      ],
+      lab: [],
+    },
   };
 
   const normalized = {};

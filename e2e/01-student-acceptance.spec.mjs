@@ -2,10 +2,10 @@ import { test, expect } from '@playwright/test';
 import { Given, When, Then, And, loginAsDemo, captureEvidence } from './helpers/bdd.mjs';
 
 test.describe('Student Role End-to-End Acceptance (BDD)', () => {
-  test('US1, US2, US8–US10, US12, US15–US19, US21–US24: Complete Student Academic Journey', async ({
+  test('US1, US2, US4, US8–US12, US15–US19, US21–US24: Complete Student Academic Journey', async ({
     page,
   }, testInfo) => {
-    test.setTimeout(150000);
+    test.setTimeout(180000);
 
     await Given('the student signs in via One-Click Student Demo Access (US1, US2)', async () => {
       await page.context().clearCookies();
@@ -64,6 +64,39 @@ test.describe('Student Role End-to-End Acceptance (BDD)', () => {
         const freeRow = page.locator('table tbody tr', { hasText: 'Prof. Sanzhar D.' }).first();
         await freeRow.click();
         await expect(conflictAlert).toBeHidden();
+      }
+    );
+
+    await When(
+      'the student returns to the curriculum and opens INF 376 whose prerequisite CSS 215 is still in progress (US11)',
+      async () => {
+        await page.getByRole('button', { name: '← Back to courses' }).click();
+        await expect(page.locator('h1.t-page')).toHaveText('Courses & Schedule Planner');
+
+        const inf376Row = page.locator('table tbody tr', { hasText: 'INF 376' }).first();
+        await expect(inf376Row).toBeVisible();
+        await expect(inf376Row).toContainText('Not eligible (1)');
+        await inf376Row.getByRole('button', { name: 'Choose' }).click();
+
+        await expect(page.locator('h1.t-page')).toContainText('INF 376');
+      }
+    );
+
+    await Then(
+      'automatic prerequisite checking flags INF 376 as Not eligible, lists missing CSS 215, and disables enrollment (US11)',
+      async () => {
+        await expect(
+          page.getByText('Course is not eligible: prerequisites not satisfied')
+        ).toBeVisible();
+        await expect(page.getByRole('button', { name: /View CSS 215/i })).toBeVisible();
+
+        await page.locator('table tbody tr', { hasText: 'Dr. Daniyar B.' }).first().click();
+        await page.locator('table tbody tr', { hasText: 'TA Ainur M.' }).first().click();
+        await expect(
+          page.getByText('Registration blocked: prerequisites not satisfied')
+        ).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Add Course to My Plan' })).toBeDisabled();
+        await captureEvidence(page, testInfo, 'US11-student-prerequisite-block');
       }
     );
 
@@ -221,6 +254,39 @@ test.describe('Student Role End-to-End Acceptance (BDD)', () => {
         await expect(page.getByText('Medium overload risk')).toBeVisible();
         await expect(page.getByText('SIMULATION — Not Saved')).toBeVisible();
         await captureEvidence(page, testInfo, 'US18-what-if-simulator');
+      }
+    );
+
+    await When(
+      'the student opens My Profile, updates their display name, and reloads the page (US4)',
+      async () => {
+        await page.locator('aside.sidebar').getByRole('button', { name: 'My Profile' }).click();
+        await expect(page.locator('h1.t-page')).toHaveText('My Profile');
+        await expect(page.getByText('Account & Profile Settings')).toBeVisible();
+        await expect(page.getByText('My Academic Advisor')).toBeVisible();
+
+        const displayNameInput = page.locator('input[placeholder="Enter your display name"]');
+        await expect(displayNameInput).toBeVisible();
+        await displayNameInput.fill('Aruzhan Saparova (E2E Profile)');
+        await page.getByRole('button', { name: 'Save Changes' }).click();
+        await expect(page.getByText('Profile updated')).toBeVisible();
+        await page.reload();
+        await expect(page.locator('h1.t-page')).toHaveText('My Profile');
+      }
+    );
+
+    await Then(
+      'the updated display name persists across reload and restores cleanly (US4)',
+      async () => {
+        const displayNameInput = page.locator('input[placeholder="Enter your display name"]');
+        await expect(displayNameInput).toHaveValue('Aruzhan Saparova (E2E Profile)');
+        await expect(page.getByText('Dr. Timur Kassymov (Demo)')).toBeVisible();
+        await captureEvidence(page, testInfo, 'US04-student-profile-management');
+
+        // Restore original demo persona display name so subsequent runs stay clean
+        await displayNameInput.fill('Aruzhan Saparova (Demo)');
+        await page.getByRole('button', { name: 'Save Changes' }).click();
+        await expect(page.getByText('Profile updated')).toBeVisible();
       }
     );
 
