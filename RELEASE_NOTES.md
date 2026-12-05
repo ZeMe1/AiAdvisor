@@ -1,4 +1,4 @@
-# ZeMe / AiAdvisor — Official Release Notes (v1.7.0)
+# AI-Powered Academic Advisor (AiAdvisor) — Official Release Notes (v1.7.0)
 
 **Release Version:** `1.7.0` (Production Release — Sprints 1–7, US1–US35)  
 **Target Institution:** SDU University  
@@ -33,7 +33,7 @@
 
 ### Production Health Diagnostics & Release Verification (US35)
 - Added `GET /api/health` providing real-time service status, version (`1.7.0`), uptime, and database connectivity latency for production monitoring and post-deployment smoke checks.
-- Verified full end-to-end regression suite across **US1–US35** while preserving zero-regression Dual-Session resilience (`zeme_session` + SDU `PHPSESSID` Stale-While-Revalidate caching).
+- Verified full end-to-end regression suite across **US1–US35** while preserving zero-regression Dual-Session resilience (local HttpOnly session + SDU `PHPSESSID` Stale-While-Revalidate caching).
 
 ---
 

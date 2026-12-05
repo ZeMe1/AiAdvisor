@@ -1,6 +1,6 @@
 /**
- * ZeMe / AiAdvisor — планировщик расписания SDU.
- * Чистая многослойная архитектура (Express 5 API + статика).
+ * AI-Powered Academic Advisor (AiAdvisor) — SDU academic advising & schedule platform.
+ * Clean layered Express 5 REST API + static frontend serving.
  */
 
 import path from 'node:path';
@@ -73,7 +73,7 @@ app.use(errorHandler);
 
 if (!process.env.VERCEL && process.env.NODE_ENV !== 'test') {
   app.listen(PORT, () => {
-    console.log(`ZeMe server: http://localhost:${PORT} (${DEMO ? 'DEMO' : 'live: my.sdu.edu.kz'})`);
+    console.log(`AiAdvisor server: http://localhost:${PORT} (${DEMO ? 'DEMO' : 'live: my.sdu.edu.kz'})`);
   });
 }
 

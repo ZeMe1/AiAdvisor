@@ -107,7 +107,7 @@ export function generateGroupProgressPdf(report) {
         9,
         48,
         774,
-        'ZeMe AI-Powered Academic Advisor Platform | Official Deanery Summary',
+        'AI-Powered Academic Advisor (AiAdvisor) | Official Deanery Summary',
         90
       )
     );

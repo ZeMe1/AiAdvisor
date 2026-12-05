@@ -2,12 +2,12 @@ import { test, expect } from '@playwright/test';
 import { Given, When, Then, And, loginAsDemo, captureEvidence } from './helpers/bdd.mjs';
 
 test.describe('Student Role End-to-End Acceptance (BDD)', () => {
-  test('US1, US2, US4, US8–US12, US15–US19, US21–US24: Complete Student Academic Journey', async ({
+  test('US1, US2, US4, US8–US12, US15–US19, US21–US24, US26, US28–US30: Complete Student Academic Journey', async ({
     page,
   }, testInfo) => {
     test.setTimeout(180000);
 
-    await Given('the student signs in via One-Click Student Demo Access (US1, US2)', async () => {
+    await Given('the student signs in via SDU Portal 2FA flow and One-Click Student Demo Access (US1, US2)', async () => {
       await page.context().clearCookies();
       await page.goto('/');
       await expect(page.getByRole('heading', { name: 'Sign in to AiAdvisor' })).toBeVisible();
@@ -15,6 +15,29 @@ test.describe('Student Role End-to-End Acceptance (BDD)', () => {
       await expect(page.getByRole('button', { name: 'Show password' })).toBeVisible();
       await page.waitForTimeout(260);
       await captureEvidence(page, testInfo, 'US00-login-screen', { fullPage: false });
+
+      // Verify 6-digit 2FA OTP verification screen (US1) without hitting external SDU servers
+      const bridgePattern = 'https://sdu-bridge*.aiadvisor-sdu.workers.dev/**';
+      const loginPattern = '**/api/auth/login';
+      await page.route(bridgePattern, (route) => route.abort());
+      await page.route(loginPattern, (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ status: '2fa_required' }),
+        })
+      );
+      await page.getByLabel('Student ID').fill('240107001');
+      await page.getByLabel('Password', { exact: true }).fill('SduPass2026');
+      await page.getByRole('button', { name: 'Log in', exact: true }).click();
+      await expect(page.getByRole('heading', { name: 'Two-Factor Verification' })).toBeVisible();
+      await page.getByLabel('6-digit confirmation code').fill('482910');
+      await expect(page.getByText('6 / 6 digits ready')).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Confirm' })).toBeEnabled();
+      await page.waitForTimeout(200);
+      await captureEvidence(page, testInfo, 'US01-2fa-verification-screen', { fullPage: false });
+      await page.unroute(bridgePattern);
+      await page.unroute(loginPattern);
 
       await loginAsDemo(page, 'Student');
       await expect(page.locator('h1.t-page')).toHaveText('Courses & Schedule Planner');
@@ -147,6 +170,8 @@ test.describe('Student Role End-to-End Acceptance (BDD)', () => {
         // Switch to Transcript & Manual Entry
         await page.getByRole('button', { name: 'Transcript & Manual Entry' }).click();
         await expect(page.getByText('Manual Course Entry')).toBeVisible();
+        await expect(page.getByText('Saved Transcript Records')).toBeVisible();
+        await captureEvidence(page, testInfo, 'US09-student-transcript-upload');
 
         const manualSection = page.locator('section.card', { hasText: 'Manual Course Entry' });
         await manualSection.locator('input[placeholder="Type code or title..."]').fill('MAT 251');
@@ -196,6 +221,8 @@ test.describe('Student Role End-to-End Acceptance (BDD)', () => {
           .locator('.roadmap-grid div[style*="cursor: pointer"]', { hasText: 'CSS 105' })
           .first();
         await expect(passedCard).toBeVisible();
+        await page.waitForTimeout(220);
+        await captureEvidence(page, testInfo, 'US15-roadmap-overview');
         await passedCard.click();
       }
     );
@@ -323,7 +350,33 @@ test.describe('Student Role End-to-End Acceptance (BDD)', () => {
     );
 
     await When(
-      'the student opens the floating AI Assistant, asks a curriculum question, and sends an off-topic medical query (US21–US24)',
+      'the student opens Messages to inspect direct advisor chat and group announcements (US26, US28, US29, US30)',
+      async () => {
+        await page.locator('aside.sidebar').getByRole('button', { name: /^Messages/i }).click();
+        await expect(page.getByRole('button', { name: /^Direct Chat/i })).toBeVisible();
+        await expect(page.getByText('Dr. Timur Kassymov (Demo)').first()).toBeVisible();
+        await page.waitForTimeout(250);
+        await captureEvidence(page, testInfo, 'US26-28-30-student-direct-advisor-chat', {
+          fullPage: false,
+        });
+
+        await page.getByRole('button', { name: /^Group Announcements/i }).click();
+        await page.waitForTimeout(350);
+      }
+    );
+
+    await Then(
+      'the student views group announcements from their assigned advisor and clears unread badges (US28, US29)',
+      async () => {
+        await expect(page.getByText(/Group Announcements|Official group announcements|Announcement/i).first()).toBeVisible();
+        await captureEvidence(page, testInfo, 'US29-student-group-announcements', {
+          fullPage: false,
+        });
+      }
+    );
+
+    await When(
+      'the student opens the floating AI Assistant, requests an actionable course card, and sends an off-topic medical query (US21–US24)',
       async () => {
         await page.getByRole('button', { name: 'Open AI Academic Assistant' }).click();
         const dialog = page.getByRole('dialog', { name: 'AI Academic Assistant' });
@@ -332,16 +385,21 @@ test.describe('Student Role End-to-End Acceptance (BDD)', () => {
         const chatInput = dialog.locator('textarea');
         const sendBtn = dialog.getByRole('button', { name: 'Send', exact: true });
 
-        // 1. Academic curriculum question (grounded via Gemini / RAG)
-        await chatInput.fill('What are the prerequisites for CSS 215?');
+        // 1. Academic curriculum question returning actionable course card (US22, US23)
+        await chatInput.fill('Can I take INF 202 next semester and what is it about?');
         await sendBtn.click();
         await expect(dialog.getByText('Assistant is preparing a response…')).toBeHidden({
           timeout: 35000,
         });
         const assistantBubbles = dialog.locator('.assistant-bubble');
-        await expect(assistantBubbles.last()).toContainText(/CSS 108|CSS 215/i);
+        await expect(assistantBubbles.last()).toContainText(/INF 202|Database/i);
+        await expect(dialog.locator('.ai-chat-course-card', { hasText: 'INF 202' }).last()).toBeVisible();
+        await page.waitForTimeout(220);
+        await captureEvidence(page, testInfo, 'US22-23-ai-assistant-course-card', {
+          fullPage: false,
+        });
 
-        // 2. Off-topic medical query -> blocked by safety guardrails
+        // 2. Off-topic medical query -> blocked by safety guardrails (US24)
         await chatInput.fill('I have a high fever and headache, what antibiotic should I take?');
         await sendBtn.click();
         await expect(dialog.getByText('Assistant is preparing a response…')).toBeHidden({

@@ -70,7 +70,7 @@ describe('Sprint 7 — US35: Health Monitoring, Data Retention, Release Notes & 
     const res = await request(app).get('/api/health');
     expect(res.status).toBe(200);
     expect(res.body.status).toBe('ok');
-    expect(res.body.service).toBe('zeme-ai-advisor');
+    expect(res.body.service).toBe('ai-advisor');
     expect(res.body.version).toBe('1.7.0');
     expect(res.body.database).toBe('connected');
     expect(typeof res.body.uptimeSeconds).toBe('number');

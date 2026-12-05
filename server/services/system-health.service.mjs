@@ -6,7 +6,7 @@ import { MAX_AUTH_REQUESTS_PER_MIN } from '../middlewares/rate-limit.middleware.
 import { MIN_PASSWORD_LENGTH } from '../utils/security-policy.mjs';
 
 export const RELEASE_VERSION = '1.7.0';
-export const RELEASE_TITLE = 'ZeMe v1.7.0 — Production Release (Sprints 1–7)';
+export const RELEASE_TITLE = 'AiAdvisor v1.7.0 — Production Release (Sprints 1–7)';
 
 export const RELEASE_HIGHLIGHTS = Object.freeze([
   {
@@ -50,7 +50,7 @@ export class SystemHealthService {
 
     return {
       status: dbConnected ? 'ok' : 'degraded',
-      service: 'zeme-ai-advisor',
+      service: 'ai-advisor',
       version: RELEASE_VERSION,
       environment: process.env.VERCEL
         ? 'production'

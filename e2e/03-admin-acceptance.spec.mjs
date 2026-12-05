@@ -38,23 +38,35 @@ test.describe('Administrator Role & RBAC End-to-End Acceptance (BDD)', () => {
           .click();
         await expect(page.locator('h1.t-page')).toHaveText('Groups & Advisors');
         await expect(page.getByText('DEMO-IS-24').first()).toBeVisible();
+        await page.waitForTimeout(220);
+        await captureEvidence(page, testInfo, 'US13-admin-groups-advisors');
 
         await page
           .locator('aside.sidebar')
           .getByRole('button', { name: 'Curriculums' })
           .click();
         await expect(page.locator('h1.t-page')).toHaveText('Program Curriculums');
+        await expect(
+          page.getByRole('button', { name: '+ Import Curriculum (XLSX / CSV)' })
+        ).toBeVisible();
+        await expect(page.locator('table tbody').first()).toContainText('Information Systems');
+        await page.waitForTimeout(250);
+        await captureEvidence(page, testInfo, 'US14-admin-curriculums');
       }
     );
 
     await When(
-      'the Administrator opens Courses & Prereqs and switches to the Prerequisites & DAG tab (US6, US7)',
+      'the Administrator opens Courses & Prereqs, inspects the Course Catalog, and switches to Prerequisites & DAG (US6, US7)',
       async () => {
         await page
           .locator('aside.sidebar')
           .getByRole('button', { name: 'Courses & Prereqs' })
           .click();
         await expect(page.locator('h1.t-page')).toHaveText('Courses & Prerequisites');
+        await expect(page.getByText('Add New Course to Catalog')).toBeVisible();
+        await expect(page.locator('table tbody').first()).toContainText('CSS 105');
+        await page.waitForTimeout(220);
+        await captureEvidence(page, testInfo, 'US06-admin-course-catalog');
         await page.getByRole('button', { name: /Prerequisites & DAG/i }).click();
       }
     );
@@ -74,12 +86,20 @@ test.describe('Administrator Role & RBAC End-to-End Acceptance (BDD)', () => {
           .getByRole('button', { name: 'Recommendation Engine' })
           .click();
         await expect(page.locator('h1.t-page')).toHaveText('Recommendation Engine');
+        await expect(page.getByText('Policy Parameters')).toBeVisible();
+        await expect(page.getByText('Configuration Change History')).toBeVisible();
+        await page.waitForTimeout(250);
+        await captureEvidence(page, testInfo, 'US20-admin-recommendation-engine');
 
         await page
           .locator('aside.sidebar')
           .getByRole('button', { name: 'AI Guardrails' })
           .click();
         await expect(page.locator('h1.t-page')).toHaveText('AI Guardrails & Safety Policies');
+        await expect(page.getByText('Topic Filtering & Privacy Redaction')).toBeVisible();
+        await expect(page.getByText('Standard Refusal Templates (EN / RU)')).toBeVisible();
+        await page.waitForTimeout(250);
+        await captureEvidence(page, testInfo, 'US24-admin-ai-guardrails');
       }
     );
 
@@ -177,6 +197,7 @@ test.describe('Administrator Role & RBAC End-to-End Acceptance (BDD)', () => {
           reportsCard.getByRole('button', { name: 'Export PDF' }).click(),
         ]);
         expect(pdfDownload.suggestedFilename().toLowerCase()).toMatch(/\.pdf$/);
+        await expect(reportsCard.getByRole('button', { name: 'Export PDF' })).toBeEnabled();
       }
     );
 

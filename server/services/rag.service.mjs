@@ -513,7 +513,7 @@ export class RagService {
       'curriculum', 'roadmap', 'syllabus', 'plan', 'plans', 'study', 'studies', 'semester', 'semesters',
       'gpa', 'grade', 'grades', 'ects', 'credit', 'credits', 'retake', 'retakes', 'elective', 'electives',
       'recommend', 'recommended', 'recommendation', 'recommendations', 'priority', 'prioritized',
-      'advisor', 'university', 'sdu', 'zema', 'zeme', 'major', 'program', 'faculty',
+      'advisor', 'university', 'sdu', 'aiadvisor', 'major', 'program', 'faculty',
       'eligible', 'eligibility', 'enroll', 'enrollment', 'register', 'registration',
       'schedule', 'basket', 'timetable', 'section', 'sections', 'graduate', 'graduation', 'transcript', 'academic',
       'deadline', 'deadlines', 'drop', 'withdraw', 'withdrawal', 'policy', 'policies', 'rule', 'rules', 'deanery',
@@ -655,7 +655,7 @@ export class RagService {
       eligibilityReason: c.eligibilityReason,
     }));
 
-    const systemInstruction = `You are the AI Academic Advisor for SDU ZeMe Student Information System.
+    const systemInstruction = `You are the AI Academic Advisor for SDU AiAdvisor Student Information System.
 STRICT GROUNDING RULES:
 1. Answer ONLY using the provided Student Context and Course Catalog JSON below.
 2. NEVER invent, guess, or mention any course codes or prerequisites that do NOT appear in the provided JSON.
