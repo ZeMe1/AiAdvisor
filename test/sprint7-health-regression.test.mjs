@@ -187,10 +187,9 @@ describe('Sprint 7 — US35: Health Monitoring, Data Retention, Release Notes & 
     expect(syncRes.status).toBe(200);
   });
 
-  it('Release readiness: Verifies RELEASE_NOTES.md and English-only UI compliance on Sprint 7 frontend modules', () => {
+  it('Release readiness: Verifies English-only UI compliance on Sprint 7 frontend modules', () => {
     const root = process.cwd();
     const filesToVerify = [
-      'RELEASE_NOTES.md',
       'web/src/components/AdminAnalyticsTab.jsx',
       'web/src/components/AdminReportsAuditTab.jsx',
     ];

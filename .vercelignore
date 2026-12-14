@@ -2,7 +2,6 @@
 dumps/
 .idea/
 .vercel/
-.gemini/
 web/node_modules/
 node_modules/
 test/
@@ -11,6 +10,5 @@ playwright-report/
 test-results/
 tools/
 scripts/
-AI_rules.md
 UserStoryPM.xlsx
 *.log
